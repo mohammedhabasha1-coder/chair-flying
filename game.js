@@ -75,7 +75,16 @@
     app.classList.remove("enter");
     if (screen !== lastScreen) { void app.offsetWidth; app.classList.add("enter"); }
     lastScreen = screen;
+    pinBar();
   }
+
+  // The flight's top bar (Quit, Map, Sound) stays on screen when you scroll: it sticks just
+  // under the 3D view (which sticks to the top), or to the top itself when the map is off.
+  function pinBar() {
+    var h = Scene.height ? Scene.height() : 0;
+    document.documentElement.style.setProperty("--scene-h", h ? h + "px" : "env(safe-area-inset-top, 0px)");
+  }
+  window.addEventListener("resize", pinBar);
 
   // A soft ripple on any button, from where it was tapped.
   document.addEventListener("pointerdown", function (e) {
@@ -373,7 +382,7 @@
 
   function header() {
     var pct = Math.min(100, Math.round(100 * S.segmentsDone / phaseCount()));
-    return '<div class="topbar"><button class="icon-btn" id="quit">✕ Quit</button>' +
+    return '<div class="topbar flight-bar"><button class="icon-btn" id="quit">✕ Quit</button>' +
       '<div class="title">' + esc(S.plane.tail) + ' · ' + esc(S.scenario.title) +
       (S.vars.runway ? ' · Rwy ' + esc(S.vars.runway) : '') + '</div>' +
       (S.scenario.map && Scene.diagram && S.rwy && S.rwy.id ? '<button class="icon-btn" id="diagram-btn" aria-label="Airport diagram">Map</button>' : '') +

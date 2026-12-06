@@ -67,6 +67,11 @@ button { font: inherit; color: inherit; touch-action: manipulation; -webkit-tap-
 }
 .icon-btn:active { transform: scale(.94); transition-duration: .06s; }
 
+/* In a flight the top bar stays put while you scroll (--scene-h: how tall the 3D view is). */
+.flight-bar {
+  position: sticky; top: var(--scene-h, 0px); z-index: 4;
+  margin: 0 -16px 8px; padding: 4px 16px; background: var(--bg);
+}
 .progress { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 0 0 16px; }
 .progress > div { height: 100%; background: var(--accent); border-radius: 99px; transition: width .3s; }
 
