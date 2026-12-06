@@ -2,14 +2,23 @@
   Lets the app open with no internet (after the first visit).
   It always tries the internet first, so your edits show up right away.
 */
-var CACHE = "chair-flying-v1";
+var CACHE = "chair-flying-v42";
 var FILES = [
-  "./", "./index.html", "./style.css", "./game.js", "./data.js",
+  "./", "./index.html", "./style.css", "./game.js", "./data.js", "./scene.js", "./sound.js",
   "./manifest.json", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"
 ];
 
 self.addEventListener("install", function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) {
+    return c.addAll(FILES).then(function () {
+      // The radio voice clips: whatever voices/index.json lists (skipped if it's missing).
+      return fetch("./voices/index.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (idx) {
+        var clips = Object.keys(idx).map(function (k) { return "./voices/" + idx[k]; })
+          .filter(function (f, i, all) { return all.indexOf(f) === i; });
+        return c.addAll(["./voices/index.json"].concat(clips));
+      }).catch(function () {});
+    });
+  }));
   self.skipWaiting();
 });
 
@@ -23,7 +32,8 @@ self.addEventListener("activate", function (e) {
 self.addEventListener("fetch", function (e) {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request).then(function (res) {
+    // "no-store" = always download the file fresh when online, never reuse an old copy.
+    fetch(e.request, { cache: "no-store" }).then(function (res) {
       var copy = res.clone();
       caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
       return res;

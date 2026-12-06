@@ -7,6 +7,13 @@
   "use strict";
 
   var DATA = window.CHAIR_FLYING_DATA;
+  // The airport map at the top of the screen (scene.js). Does nothing if it's missing.
+  var noop = function () {};
+  var Scene = window.ChairFlyingScene ||
+    { start: noop, go: noop, back: noop, place: noop, runwayTraffic: noop, hide: noop, height: function () { return 0; } };
+  // Engine sound and spoken radio calls (sound.js). Does nothing if it's missing.
+  var Sound = window.ChairFlyingSound ||
+    { unlock: noop, setEnabled: noop, flying: noop, sayFromText: noop, hush: noop };
   var app = document.getElementById("app");
   var sheetRoot = document.getElementById("sheet-root");
 
@@ -23,13 +30,16 @@
     });
   }
 
-  // Fill in {callsign}, {runway}, {dir} ... then make it safe for HTML.
-  function fill(text) {
+  // Fill in {callsign}, {runway}, {dir} ... (plain text).
+  function expand(text) {
     var v = S.vars || {};
-    return esc(String(text || "").replace(/\{(\w+)\}/g, function (m, key) {
+    return String(text || "").replace(/\{(\w+)\}/g, function (m, key) {
       return key in v ? v[key] : m;
-    }));
+    });
   }
+
+  // Fill in the words, then make it safe for HTML.
+  function fill(text) { return esc(expand(text)); }
 
   function shuffle(list) {
     var a = list.slice();
@@ -37,14 +47,6 @@
       var j = Math.floor(Math.random() * (i + 1));
       var t = a[i]; a[i] = a[j]; a[j] = t;
     }
-    return a;
-  }
-
-  // Shuffle, but never leave the list in the correct order.
-  function shuffleNotInOrder(list) {
-    if (list.length < 2) return list.slice();
-    var a;
-    do { a = shuffle(list); } while (a.every(function (x, i) { return x === list[i]; }));
     return a;
   }
 
@@ -59,11 +61,34 @@
     try { localStorage.setItem("chairFlyingPrefs", JSON.stringify(prefs)); } catch (e) {}
   }
 
+  var lastScreen = "";
   function render(html) {
     closeSheet();
+    if (!S.flying) { Scene.hide(); Sound.flying(false); }
     app.innerHTML = html;
     window.scrollTo(0, 0);
+    // Buttons fade in one after another; a new screen (new heading) eases in as a whole.
+    app.querySelectorAll(".big-btn, .chip, .toggle").forEach(function (b, n) {
+      b.style.animationDelay = Math.min(n * 45, 360) + "ms";
+    });
+    var screen = (app.querySelector("h1, h2") || {}).textContent || "";
+    app.classList.remove("enter");
+    if (screen !== lastScreen) { void app.offsetWidth; app.classList.add("enter"); }
+    lastScreen = screen;
   }
+
+  // A soft ripple on any button, from where it was tapped.
+  document.addEventListener("pointerdown", function (e) {
+    var b = e.target.closest && e.target.closest(".big-btn, .chip, .toggle, .undo-btn, .icon-btn");
+    if (!b || b.disabled) return;
+    var r = b.getBoundingClientRect(), size = Math.max(r.width, r.height) * 2.2, dot = document.createElement("span");
+    dot.className = "ripple";
+    dot.style.width = dot.style.height = size + "px";
+    dot.style.left = (e.clientX - r.left - size / 2) + "px";
+    dot.style.top = (e.clientY - r.top - size / 2) + "px";
+    b.appendChild(dot);
+    setTimeout(function () { if (dot.parentNode) dot.parentNode.removeChild(dot); }, 650);
+  });
 
   function on(selector, handler) {
     app.querySelectorAll(selector).forEach(function (el) {
@@ -80,35 +105,65 @@
       '<button class="big-btn primary" id="sheet-ok">Got it</button></div>';
     var btn = document.getElementById("sheet-ok");
     btn.focus();
-    btn.addEventListener("click", function () { closeSheet(); onDone(); });
+    btn.addEventListener("click", function () {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      sheetRoot.classList.add("closing");                      // slide away, then carry on
+      setTimeout(function () { closeSheet(); onDone(); }, 180);
+    });
   }
 
-  function closeSheet() { sheetRoot.innerHTML = ""; }
+  function closeSheet() { sheetRoot.classList.remove("closing"); sheetRoot.innerHTML = ""; }
 
-  /* ---------------- screen 1: pick airplane ---------------- */
+  /* ---------------- screen 1: pick aircraft type ---------------- */
 
   function showHome() {
-    var planes = DATA.airplanes.map(function (p, i) {
-      var type = DATA.airplaneTypes[p.type] || { name: p.type };
-      return '<button class="big-btn" data-i="' + i + '">' + esc(p.tail) +
-        '<span class="sub">' + esc(type.name) + '</span></button>';
+    S.flying = false;
+    var types = Object.keys(DATA.airplaneTypes).map(function (id) {
+      var n = DATA.airplanes.filter(function (p) { return p.type === id; }).length;
+      return '<button class="big-btn" data-type="' + esc(id) + '">' + esc(DATA.airplaneTypes[id].name) +
+        '<span class="sub">' + n + (n === 1 ? " airplane" : " airplanes") + '</span></button>';
     }).join("");
 
     render(
       '<h1>Chair Flying</h1>' +
       '<p class="lead">Practice your flows on the ground. Put each phase of flight in the right order.</p>' +
-      '<h3>1. Pick your airplane</h3>' + planes +
+      '<h3>1. Pick your aircraft type</h3>' + types +
       '<p class="footer-note">Practice only. Always fly by your POH, checklists and instructor.</p>'
     );
+    on("[data-type]", function (el) {
+      S.type = el.dataset.type;
+      showPlanes();
+    });
+  }
+
+  /* ---------------- screen 2: pick airplane ---------------- */
+
+  function showPlanes() {
+    S.flying = false;
+    if (!S.type) { S.type = (S.plane && S.plane.type) || Object.keys(DATA.airplaneTypes)[0]; }
+    var type = DATA.airplaneTypes[S.type] || { name: S.type };
+    var planes = DATA.airplanes.map(function (p, i) {
+      return p.type !== S.type ? "" : '<button class="big-btn" data-i="' + i + '">' + esc(p.tail) +
+        '<span class="sub">' + esc(p.callsign || type.name) + '</span></button>';
+    }).join("") || '<p class="lead">No airplanes of this type yet. Add one in data.js.</p>';
+
+    render(
+      '<div class="topbar"><button class="icon-btn" id="back">‹ Back</button>' +
+      '<div class="title">' + esc(type.name) + '</div></div>' +
+      '<h3>2. Pick your airplane</h3>' + planes
+    );
+    document.getElementById("back").onclick = showHome;
     on("[data-i]", function (el) {
       S.plane = DATA.airplanes[+el.dataset.i];
       showScenarios();
     });
   }
 
-  /* ---------------- screen 2: pick scenario ---------------- */
+  /* ---------------- screen 3: pick scenario ---------------- */
 
   function showScenarios() {
+    S.flying = false;
     var list = DATA.scenarios.filter(function (s) { return s.airplaneType === S.plane.type; });
     var items = list.map(function (s) {
       return '<button class="big-btn" data-id="' + esc(s.id) + '">' + esc(s.title) +
@@ -118,27 +173,51 @@
     render(
       '<div class="topbar"><button class="icon-btn" id="back">‹ Back</button>' +
       '<div class="title">' + esc(S.plane.tail) + '</div></div>' +
-      '<h3>2. Pick a scenario</h3>' + items
+      '<h3>3. Pick a scenario</h3>' + items
     );
-    document.getElementById("back").onclick = showHome;
+    document.getElementById("back").onclick = showPlanes;
     on("[data-id]", function (el) {
       S.scenario = DATA.scenarios.filter(function (s) { return s.id === el.dataset.id; })[0];
       showBriefing();
     });
   }
 
-  /* ---------------- screen 3: briefing / options ---------------- */
+  /* ---------------- airport diagram ---------------- */
+
+  // The pattern and the taxi route back, drawn from above like the FAA diagram (scene.js draws them).
+  function diagramHtml(rwy) {
+    if (!rwy || !rwy.id || !Scene.diagram) return "";
+    var cs = esc(S.plane.callsign || S.plane.tail);
+    return '<figure class="diagram"><figcaption><strong>Runway ' + esc(rwy.id) + ', ' + esc(rwy.dir) + ' traffic</strong>' +
+      'Take off, fly the pattern, land.</figcaption>' + Scene.diagram(rwy, "pattern") + '</figure>' +
+      '<figure class="diagram"><figcaption><strong>After landing: back to the north hangars</strong>' +
+      'Exit at ' + esc(rwy.exit || "") + ', then taxi via ' + esc(rwy.taxiRoute || "") + '.</figcaption>' +
+      Scene.diagram(rwy, "taxi") +
+      '<p class="diagram-call"><span class="k">You</span> “McKinney Ground, ' + cs + ', clear of runway ' + esc(rwy.id) +
+      ' at ' + esc(rwy.exit || "") + ', taxi to the north hangars.”</p>' +
+      '<p class="diagram-call"><span class="k">Ground</span> “' + cs + ', taxi to the north hangars via ' + esc(rwy.taxiRoute || "") + '.”</p>' +
+      '<p class="diagram-call"><span class="k">You</span> “Taxi to the north hangars via ' + esc(rwy.taxiRoute || "") + ', ' + cs + '.”</p>' +
+      '<p class="diagram-how">North on Bravo, left on Bravo 3, left (south) on Alpha, then right into the hangar row.</p>' +
+      '</figure>';
+  }
+
+  /* ---------------- screen 4: briefing / options ---------------- */
+
+  // Which runway choice this is: its key, or just its number (one runway can be listed twice,
+  // with left and with right traffic).
+  function rwyKey(r) { return r.key || r.id; }
 
   function showBriefing() {
+    S.flying = false;
     var sc = S.scenario;
     var type = DATA.airplaneTypes[S.plane.type] || { name: "", speeds: [] };
     var runways = sc.runways || [];
     var hasProblems = (sc.problems || []).length > 0;
     var pick = prefs.runway || "random";
-    if (pick !== "random" && !runways.some(function (r) { return r.id === pick; })) pick = "random";
+    if (pick !== "random" && !runways.some(function (r) { return rwyKey(r) === pick; })) pick = "random";
 
     var chips = runways.map(function (r) {
-      return '<button class="chip" data-rwy="' + esc(r.id) + '" aria-pressed="' + (pick === r.id) + '">Rwy ' +
+      return '<button class="chip" data-rwy="' + esc(rwyKey(r)) + '" aria-pressed="' + (pick === rwyKey(r)) + '">Rwy ' +
         esc(r.id) + '<span class="sub">' + esc(cap(r.dir)) + ' traffic</span></button>';
     }).join("");
     if (runways.length > 1) {
@@ -155,12 +234,27 @@
       '<h2>' + esc(sc.title) + '</h2>' +
       '<p class="lead">' + esc(sc.airport || "") + ' · ' + esc(type.name) + '</p>' +
       (runways.length ? '<h3>Runway</h3><div class="chips">' + chips + '</div>' : '') +
+      (sc.map && Scene.diagram && runways.length ?
+        '<h3>Airport diagram</h3>' +
+        '<details class="card diagram-card" id="diagram"><summary>Pattern and taxi route</summary>' +
+        '<div id="diagram-body"></div></details>'
+        : '') +
       (hasProblems ?
         '<h3>Extra challenge</h3>' +
         '<button class="toggle" id="surprise" aria-pressed="' + !!prefs.surprise + '">' +
         '<span class="knob"></span><span class="txt">Surprise problem' +
         '<span class="sub">Something may go wrong during the flight, like an engine failure or a go-around.</span></span></button>'
         : '') +
+      (sc.map ?
+        '<h3>Airport map</h3>' +
+        '<button class="toggle" id="map-toggle" aria-pressed="' + !prefs.noMap + '">' +
+        '<span class="knob"></span><span class="txt">Show the airport' +
+        '<span class="sub">Watch your airplane at ' + esc(sc.airport || "the airport") + ' move with each step.</span></span></button>'
+        : '') +
+      '<h3>Sound</h3>' +
+      '<button class="toggle" id="sound-toggle" aria-pressed="' + !prefs.noSound + '">' +
+      '<span class="knob"></span><span class="txt">Engine and radio' +
+      '<span class="sub">Hear the engine, your radio calls, and Tower answering.</span></span></button>' +
       (speeds ? '<h3>Know your numbers</h3><details class="card"><summary>' + esc(type.name) + ' speeds</summary>' +
         '<table class="speeds">' + speeds + '</table></details>' : '') +
       '<div style="height:8px"></div>' +
@@ -168,14 +262,35 @@
     );
 
     document.getElementById("back").onclick = showScenarios;
+    // The diagram shows the runway picked (the first one while "Random" is picked).
+    function drawDiagram() {
+      var body = document.getElementById("diagram-body");
+      if (!body) return;
+      var r = runways.filter(function (x) { return rwyKey(x) === prefs.runway; })[0];
+      body.innerHTML = (r ? '' : '<p class="diagram-how">Showing runway ' + esc(runways[0].id) + '. Pick a runway above to see its pattern.</p>') +
+        diagramHtml(r || runways[0]);
+    }
+    var dg = document.getElementById("diagram");
+    if (dg) dg.addEventListener("toggle", function () { if (dg.open) drawDiagram(); });
     on("[data-rwy]", function (el) {
       prefs.runway = el.dataset.rwy; savePrefs();
       app.querySelectorAll("[data-rwy]").forEach(function (c) { c.setAttribute("aria-pressed", c === el); });
+      if (dg && dg.open) drawDiagram();
     });
     var t = document.getElementById("surprise");
     if (t) t.onclick = function () {
       prefs.surprise = !prefs.surprise; savePrefs();
       t.setAttribute("aria-pressed", prefs.surprise);
+    };
+    var m = document.getElementById("map-toggle");
+    if (m) m.onclick = function () {
+      prefs.noMap = !prefs.noMap; savePrefs();
+      m.setAttribute("aria-pressed", !prefs.noMap);
+    };
+    var snd = document.getElementById("sound-toggle");
+    snd.onclick = function () {
+      prefs.noSound = !prefs.noSound; savePrefs();
+      snd.setAttribute("aria-pressed", !prefs.noSound);
     };
     document.getElementById("start").onclick = startFlight;
   }
@@ -185,8 +300,9 @@
   function startFlight() {
     var sc = S.scenario;
     var runways = sc.runways || [];
-    var rwy = runways.filter(function (r) { return r.id === prefs.runway; })[0] ||
+    var rwy = runways.filter(function (r) { return rwyKey(r) === prefs.runway; })[0] ||
       runways[Math.floor(Math.random() * runways.length)] || {};
+    S.rwy = rwy;
 
     S.vars = {
       callsign: S.plane.callsign || S.plane.tail,
@@ -195,8 +311,21 @@
       dir: rwy.dir || "",
       Dir: rwy.dir ? cap(rwy.dir) : "",
       hdg: rwy.hdg || "",
+      hold: rwy.hold || "",
+      exit: rwy.exit || "",
+      taxiRoute: rwy.taxiRoute || "",
       tpa: sc.tpa || ""
     };
+
+    // Random picks: one option from each group for this whole flight
+    // (for example, which landing call Tower gives you).
+    var picks = sc.randomPicks || {};
+    Object.keys(picks).forEach(function (group) {
+      var options = picks[group] || [];
+      if (!options.length) return;
+      var pick = options[Math.floor(Math.random() * options.length)];
+      Object.keys(pick).forEach(function (key) { S.vars[key] = expand(pick[key]); });
+    });
 
     // Surprise problem: when turned on, a problem happens on most flights (not all,
     // so you can't count on it).
@@ -211,6 +340,22 @@
     S.qRight = 0; S.qTotal = 0;
     S.missed = [];
     S.segmentsDone = 0;
+    S.flying = true;
+
+    // Sound has to be started by a tap, and this runs from the Start flight tap.
+    Sound.unlock();
+    Sound.setEnabled(!prefs.noSound);
+    Sound.flying(true);
+
+    // The airport map: start with the airplane where the first phase begins.
+    S.sceneAt = null;
+    if (sc.map && !prefs.noMap) {
+      var first = sc.phases[0] || {};
+      S.sceneAt = first.at || ((first.steps || [])[0] || {}).at || null;
+      Scene.start({ runway: rwy, trafficAhead: S.vars.trafficAhead, at: S.sceneAt, tail: S.plane.tail });
+    } else {
+      Scene.hide();
+    }
 
     runPhase(0);
   }
@@ -230,7 +375,10 @@
     var pct = Math.min(100, Math.round(100 * S.segmentsDone / phaseCount()));
     return '<div class="topbar"><button class="icon-btn" id="quit">✕ Quit</button>' +
       '<div class="title">' + esc(S.plane.tail) + ' · ' + esc(S.scenario.title) +
-      (S.vars.runway ? ' · Rwy ' + esc(S.vars.runway) : '') + '</div></div>' +
+      (S.vars.runway ? ' · Rwy ' + esc(S.vars.runway) : '') + '</div>' +
+      (S.scenario.map && Scene.diagram && S.rwy && S.rwy.id ? '<button class="icon-btn" id="diagram-btn" aria-label="Airport diagram">Map</button>' : '') +
+      '<button class="icon-btn" id="sound" aria-label="Sound" aria-pressed="' + !prefs.noSound + '">' +
+      (prefs.noSound ? '🔇' : '🔊') + '</button></div>' +
       '<div class="progress" aria-label="Flight progress"><div style="width:' + pct + '%"></div></div>';
   }
 
@@ -238,6 +386,34 @@
     document.getElementById("quit").onclick = function () {
       if (confirm("Quit this flight? Your score will be lost.")) showBriefing();
     };
+    var dgb = document.getElementById("diagram-btn");
+    if (dgb) dgb.onclick = function () {
+      openSheet(diagramHtml(S.rwy), noop);
+      var sh = sheetRoot.querySelector(".sheet");
+      if (sh) sh.scrollTop = 0;                                // start at the top of the diagram
+    };
+    // The speaker button: sound on or off, right away.
+    var snd = document.getElementById("sound");
+    snd.onclick = function () {
+      prefs.noSound = !prefs.noSound; savePrefs();
+      Sound.unlock();
+      Sound.setEnabled(!prefs.noSound);
+      snd.setAttribute("aria-pressed", !prefs.noSound);
+      snd.textContent = prefs.noSound ? '🔇' : '🔊';
+    };
+  }
+
+  // Move the airplane on the map to a named point, and remember where it is (for going back).
+  function flyTo(at) {
+    if (!at) return;
+    S.sceneAt = at;
+    Scene.go(at);
+  }
+
+  // Say a finished step's radio call out loud, then Tower's reply if its situation has one.
+  function speakStep(step) {
+    Sound.sayFromText(expand(step.text));
+    if (step.situation) Sound.sayFromText(expand(step.situation), true);
   }
 
   // Start phase number i. Asks "what's next?" for every phase except the first.
@@ -253,7 +429,8 @@
     if (S.problem && !S.problemDone && S.problem.atPhase === phase.id) {
       S.problemDone = true;
       S.inProblem = true;
-      playSteps({ name: S.problem.name, situation: S.problem.situation, steps: S.problem.steps, isProblem: true });
+      playSteps({ name: S.problem.name, situation: S.problem.situation, steps: S.problem.steps, isProblem: true,
+                  at: S.problem.at, runwayTraffic: S.problem.runwayTraffic });
     } else {
       S.inProblem = false;
       playSteps(phase);
@@ -311,6 +488,7 @@
       });
       if (right) {
         S.qRight++;
+        app.querySelectorAll("[data-c]").forEach(function (b) { if (b !== el) b.classList.add("leaving"); });
         setTimeout(then, 550);
       } else {
         buzz();
@@ -331,36 +509,92 @@
 
   function playSteps(seg) {
     var steps = seg.steps;
-    var order = shuffleNotInOrder(steps.map(function (_, i) { return i; }));
     var done = [];          // { i, missed }
     var next = 0;           // index of the step we expect next
     var busy = false;
+    var shownSituation = seg.situation;
+    var decoys = [];        // wrong-answer texts shown on the current screen
+    var shownDone = 0;      // how many finished steps were on screen last time (newer ones slide in)
+
+    // Move the airplane on the map to where this phase starts.
+    Scene.runwayTraffic(seg.runwayTraffic);
+    flyTo(seg.at);
+    // A phase or problem that starts with a Tower call (like "go around"): say it.
+    Sound.sayFromText(expand(seg.situation), true);
+
+    // Go back one step: take the last finished step off the list (and out of the score),
+    // put the airplane back where it was, and ask for that step again.
+    function undo() {
+      var last = done.pop();
+      if (!last) return;
+      S.stepsTotal--;
+      if (last.missed) {
+        var k = S.missed.indexOf(last.miss);
+        if (k >= 0) S.missed.splice(k, 1);
+      } else {
+        S.stepsRight--;
+      }
+      next = last.i;
+      Sound.hush();
+      if (last.from && last.from !== S.sceneAt) { S.sceneAt = last.from; (Scene.back || Scene.place)(last.from); }
+      busy = false;
+      draw();
+    }
 
     function draw() {
       var finished = next >= steps.length;
+
+      // The situation follows the flight: the latest finished step that has
+      // its own situation wins, otherwise the phase's starting situation.
+      var situation = seg.situation;
+      done.forEach(function (d) { if (steps[d.i].situation) situation = steps[d.i].situation; });
+      var changed = situation !== shownSituation;
+      shownSituation = situation;
       var doneHtml = done.map(function (d, n) {
-        return '<li class="' + (d.missed ? "missed" : "") + '"><span class="num">' + (n + 1) + '</span><span>' +
+        return '<li class="' + (d.missed ? "missed" : "") + (n >= shownDone ? " new" : "") + '"><span class="num">' + (n + 1) + '</span><span>' +
           fill(steps[d.i].text) + '</span></li>';
       }).join("");
 
-      var left = order.filter(function (i) { return !done.some(function (d) { return d.i === i; }); });
+      // Show at most 3 choices: the right next step plus 2 others. A step can list
+      // "wrong" answers (like read-backs for a different Tower call); those come first,
+      // then other steps still to do fill the rest.
+      var want = steps[next] || {};
+      var rightText = expand(want.text);
+      decoys = shuffle((want.wrong || []).map(expand).filter(function (t, n, all) {
+        return t !== rightText && all.indexOf(t) === n;
+      })).slice(0, 2);
+      var left = steps.map(function (_, i) { return i; })
+        .filter(function (i) { return i !== next && !done.some(function (d) { return d.i === i; }); });
+      var choices = shuffle(
+        shuffle(left).slice(0, 2 - decoys.length).map(function (i) { return { s: i }; })
+          .concat(decoys.map(function (_, n) { return { w: n }; }))
+          .concat([{ s: next }])
+      );
 
       render(
         header() +
         '<h2>' + (seg.isProblem ? "⚠️ " : "") + esc(seg.name) + '</h2>' +
-        (seg.situation ? '<div class="card situation' + (seg.isProblem ? ' problem-card' : '') + '"><div class="label">' +
-          (seg.isProblem ? "Problem!" : "Situation") + '</div>' + fill(seg.situation) + '</div>' : '') +
+        (situation ? '<div class="card situation' + (seg.isProblem ? ' problem-card' : '') + (changed ? ' updated' : '') +
+          '" aria-live="polite"><div class="label">' +
+          (seg.isProblem ? "Problem!" : "Situation") + '</div>' + fill(situation) + '</div>' : '') +
         (done.length ? '<ol class="done-list">' + doneHtml + '</ol>' : '') +
         (finished
           ? '<div class="card complete"><strong>' + (seg.isProblem ? "Handled ✓" : "Phase complete ✓") + '</strong>' +
             esc(seg.name) + ': ' + done.filter(function (d) { return !d.missed; }).length + ' of ' + steps.length + ' right</div>' +
-            '<button class="big-btn primary" id="continue">Continue</button>'
-          : '<div class="counter">Tap step ' + (next + 1) + ' of ' + steps.length + '</div>' +
-            left.map(function (i) {
-              return '<button class="big-btn step-btn" data-s="' + i + '">' + fill(steps[i].text) + '</button>';
+            '<button class="big-btn primary" id="continue">Continue</button>' +
+            '<button class="big-btn secondary" id="undo">↩ Go back one step</button>'
+          : '<div class="counter-row"><div class="counter">Tap step ' + (next + 1) + ' of ' + steps.length + '</div>' +
+            (done.length ? '<button class="undo-btn" id="undo">↩ Go back</button>' : '') + '</div>' +
+            choices.map(function (c) {
+              return "s" in c
+                ? '<button class="big-btn step-btn" data-s="' + c.s + '">' + fill(steps[c.s].text) + '</button>'
+                : '<button class="big-btn step-btn" data-w="' + c.w + '">' + esc(decoys[c.w]) + '</button>';
             }).join(""))
       );
+      shownDone = done.length;
       wireQuit();
+      var u = document.getElementById("undo");
+      if (u) u.onclick = function () { if (!busy) undo(); };
 
       if (finished) {
         S.lastName = seg.name;
@@ -371,39 +605,49 @@
       }
 
       // Keep the buttons in view as the done list grows.
-      var firstBtn = app.querySelector("[data-s]");
+      var firstBtn = app.querySelector("[data-s], [data-w]");
       if (done.length && firstBtn) {
         var r = firstBtn.getBoundingClientRect();
-        if (r.top > window.innerHeight * 0.55) window.scrollTo(0, window.scrollY + r.top - 160);
+        if (r.top > window.innerHeight * 0.55) window.scrollTo(0, window.scrollY + r.top - 160 - Scene.height());
       }
 
-      on("[data-s]", function (el) {
+      on("[data-s], [data-w]", function (el) {
         if (busy) return;
-        var i = +el.dataset.s;
+        var isDecoy = el.dataset.w !== undefined;
+        var i = isDecoy ? -1 : +el.dataset.s;
+        var tapped = isDecoy ? esc(decoys[+el.dataset.w]) : fill(steps[i].text);
         S.stepsTotal++;
         if (i === next) {
           S.stepsRight++;
           busy = true;
           el.classList.add("right");
+          app.querySelectorAll("[data-s], [data-w]").forEach(function (b) { if (b !== el) b.classList.add("leaving"); });
+          var from = S.sceneAt;
+          flyTo(steps[i].at);
+          speakStep(steps[i]);
           setTimeout(function () {
-            done.push({ i: i, missed: false });
+            done.push({ i: i, missed: false, from: from });
             next++;
             busy = false;
             draw();
-          }, 180);
+          }, 380);
         } else {
           busy = true;
           buzz();
           el.classList.add("wrong");
           var want = steps[next];
-          S.missed.push({ phase: seg.name, text: fill(want.text), why: fill(want.why), raw: true });
+          var miss = { phase: seg.name, text: fill(want.text), why: fill(want.why), raw: true };
+          S.missed.push(miss);
           openSheet(
             '<p class="verdict">Not yet</p>' +
-            '<p class="tapped">You tapped: ' + fill(steps[i].text) + '</p>' +
+            '<p class="tapped">You tapped: ' + tapped + '</p>' +
             '<div class="k">The next step is</div><div class="answer">' + fill(want.text) + '</div>' +
             (want.why ? '<div class="k">Why</div><p class="why">' + fill(want.why) + '</p>' : ''),
             function () {
-              done.push({ i: next, missed: true });
+              var from = S.sceneAt;
+              flyTo(steps[next].at);
+              speakStep(steps[next]);
+              done.push({ i: next, missed: true, miss: miss, from: from });
               next++;
               busy = false;
               draw();
@@ -419,6 +663,7 @@
   /* ---------------- results ---------------- */
 
   function showResults() {
+    S.flying = false;
     var total = S.stepsTotal + S.qTotal;
     var right = S.stepsRight + S.qRight;
     var pct = total ? Math.round(100 * right / total) : 0;

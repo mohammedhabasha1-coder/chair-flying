@@ -1,6 +1,6 @@
 # Chair Flying
 
-A practice game for student pilots. Pick an airplane and a scenario, then put each phase of flight, and each step in it, in the right order.
+A practice game for student pilots. Pick an aircraft type, an airplane and a scenario, then put each phase of flight, and each step in it, in the right order.
 
 Practice only. Always fly by your POH, your school's procedures, and your instructor.
 
@@ -14,6 +14,9 @@ Practice only. Always fly by your POH, your school's procedures, and your instru
 | `index.html` | The page itself | No |
 | `style.css` | Colors, sizes, and layout | No |
 | `game.js` | How the game works | No |
+| `scene.js` | The 3D view of the airport at the top of the screen (KTKI) | No |
+| `sound.js` | Engine sound and spoken radio calls | No |
+| `voices/` | The recorded radio calls (made by `tools/make_voices.py`) | No, remake them (see Sound) |
 | `sw.js`, `manifest.json`, `icon-*.png` | Make it work offline and as a home-screen app | No |
 
 ---
@@ -30,7 +33,7 @@ You only do this once.
    - Click **Create repository**.
 3. **Upload the files.**
    - On the new page, click the link **uploading an existing file**.
-   - Drag in **all** the files from this folder: `index.html`, `style.css`, `game.js`, `data.js`, `sw.js`, `manifest.json`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `README.md`.
+   - Drag in **all** the files from this folder: `index.html`, `style.css`, `game.js`, `data.js`, `scene.js`, `sw.js`, `manifest.json`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `README.md`.
    - Click **Commit changes**. "Commit" just means "save".
 4. **Turn on GitHub Pages.**
    - In the repository, click **Settings**, then **Pages** in the left menu.
@@ -70,7 +73,7 @@ Add one line to the `airplanes` list:
 ### A new airplane type (like a Cessna 172)
 
 1. In `airplaneTypes`, copy the `"pipistrel-alpha": { ... }` block, rename it (for example `"cessna-172"`), and change the name and speeds.
-2. Add the airplanes with `type: "cessna-172"`.
+2. Add the airplanes with `type: "cessna-172"`. The new type shows up on the start screen next to the Pipistrel.
 3. Add a scenario with `airplaneType: "cessna-172"`. Each scenario belongs to one airplane type, because the steps and speeds differ.
 
 ### A new scenario (taxi, instrument approach, engine failure...)
@@ -79,8 +82,38 @@ Copy a whole scenario block `{ id: ..., phases: [...] }` and change it. Each pha
 
 - `name`: the answer to "What's the next phase of flight?"
 - `hint`: why this phase comes next (shown when you pick wrong)
-- `situation`: what's going on, or what ATC says (optional)
-- `steps`: in the **correct** order. The game shuffles them. Each step has `text` (the button) and `why` (shown when you tap wrong).
+- `situation`: what's going on, or what ATC says, at the start of the phase (optional)
+- `steps`: in the **correct** order. The game shows the right next step plus up to 2 others. Each step has `text` (the button) and `why` (shown when you tap wrong). A step can also have its own `situation`: once that step is done, the Situation box changes to it (for example, Tower's reply to your call). A step can also have `wrong`: a list of wrong answers shown as choices next to it (for example, read-backs of a different Tower call).
+
+### The 3D view
+
+A scenario with `map: "ktki"` shows McKinney in 3D at the top of the screen while you fly. The camera sits behind your airplane and about 15 ft above it, and the airplane flies to a new spot with each step. A step's `at` says where the airplane is once that step is done (for example `at: "lined-up"`). A phase or problem can have an `at` too: where it starts. The point names are listed near the top of `data.js`. Turn the view off on the briefing screen with **Show the airport**. The runway, taxiways and ramps are traced from the FAA airport diagram for KTKI (the shapes are in `PAVEMENT` in `scene.js`); the buildings are placed by hand in `BUILDINGS`. Two pattern landmarks, the quarry and the Amazon warehouse, are placed with `QUARRY` and `AMAZON` and get a blue tag on downwind, each only in its own pattern: the quarry on runway 18 left traffic, the warehouse on runway 18 right traffic (`rwy` and `dir` in `LANDMARKS`). The **Airport diagram** card on the briefing screen (and the **Map** button in flight) draws the pattern and the taxi route back from above, made by `diagram()` in `scene.js` from the same route data, so it always matches the 3D view. After landing you exit at `exit` (Bravo 4, set in `runwaySetup()`) and taxi Ground's `taxiRoute` (Bravo, Bravo 3, Alpha). The airplane holds one climb attitude (`CLIMB_PITCH`, 8° nose up) from liftoff until it levels off at pattern altitude. Your Alpha’s flaperons move with the flows: +1 (15°) holding short and on base, +2 (25°) on final, up at 60 KIAS after takeoff and with the After Landing checklist. A route point’s `flaps` (0, 1 or 2) in `scene.js` sets them. The flaperons also work as ailerons when you roll into and out of turns, and the elevator comes up when the nose rises (rotating, climbing, the flare).
+
+Other airplanes (orange) get a **Traffic** tag so you can find them. The view needs WebGL; on a phone or browser without it, the game works as before with no view.
+
+### Sound
+
+While you fly you hear the engine, and the radio calls are read out loud. The engine follows the throttle in the 3D view: idle at the hold short line, louder and higher at full power, quiet after an engine failure. It needs the 3D view on.
+
+The radio calls come from the words in `data.js`:
+
+- A step written `Radio: "..."` or `Read back: "..."` is said in the pilot's voice when that step is done.
+- `Tower: "..."` (or `Ground: "..."`) in a step's `situation`, or in a phase or problem's starting `situation`, is said in Tower's voice right after.
+- A step written `Say "..."` (like "Gauges green") is said out loud with no radio click.
+
+Calls are said the way pilots say them: "227AT" becomes "two two seven alpha tango" and "runway 36" becomes "runway three six". They're played through a radio filter with a click and a little static. Turn sound off on the briefing screen with **Engine and radio**, or with the speaker button at the top during a flight.
+
+**The voices** are recorded clips in `voices/`, made with a free natural-sounding voice program (Kokoro) on your computer. A call with no clip is read by the phone's built-in voice instead, which sounds robotic. So **after you add or change a radio call in `data.js`, remake the clips**:
+
+```
+%USERPROFILE%\.chair-flying-voices\.venv\Scripts\python tools\make_voices.py
+```
+
+It only makes clips for new or changed calls and removes old ones. The voice program and its model (about 150 MB) live in `%USERPROFILE%\.chair-flying-voices\`, outside the project. To change who sounds like what, edit `VOICES` at the top of `tools/make_voices.py`.
+
+### Random picks (like Tower's landing call)
+
+A scenario's `randomPicks` has lists of options. The game picks one option from each list for the whole flight. Its words can be used in steps and situations, for example `{landingCall}` and `{landingReadback}`. Add an option to a list to make flights less predictable. An option can also have `trafficAhead`: other airplanes shown on the map ahead of you in the pattern, in feet along the pattern (for example `"3000, 11000"` is two airplanes). With traffic ahead, your downwind in the 3D view is 2,500 ft longer, so your base and final start further out and the airplane ahead has landed and cleared the runway before you get close. (Change `EXTEND` in `scene.js` for more or less.)
 
 ### A new random problem
 
@@ -94,4 +127,4 @@ Turn on **Surprise problem** on the briefing screen to practice them.
 
 ### Words the game fills in
 
-`{callsign}`, `{tail}`, `{runway}`, `{dir}` (left/right), `{Dir}` (Left/Right), `{tpa}` (pattern altitude), `{hdg}` (runway heading).
+`{callsign}`, `{tail}`, `{runway}`, `{dir}` (left/right), `{Dir}` (Left/Right), `{tpa}` (pattern altitude), `{hdg}` (runway heading), `{hold}` (the taxiway you hold short at, set with `hold` on each runway), `{taxiRoute}` (Ground's taxi route to the north hangars after landing, set with `taxiRoute` on each runway).

@@ -16,13 +16,16 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div id="scene" class="scene" hidden></div>
   <main id="app" aria-live="polite"></main>
   <div id="sheet-root"></div>
 
   <noscript>Please turn on JavaScript to use Chair Flying.</noscript>
 
-  <!-- The data file (airplanes + scenarios) loads first, then the game. -->
+  <!-- The data file (airplanes + scenarios) loads first, then the airport map, then the game. -->
   <script src="data.js"></script>
+  <script src="sound.js"></script>
+  <script src="scene.js"></script>
   <script src="game.js"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
