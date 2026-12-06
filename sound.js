@@ -18,8 +18,36 @@
 
   /* ---------------- set-up (must happen on a tap) ---------------- */
 
+  // iPhones mute web sound when the ring/silent switch is on silent, unless the page says it's
+  // playing media. Newer iPhones let us say so directly (audioSession); older ones switch over
+  // while a (silent) audio file is playing, so one plays quietly on a loop during a flight.
+  var keepAwake = null;
+  function silentWav() {
+    var n = 4410, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), i;
+    function str(o, s) { for (i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
+    str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36, "data"); v.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
+  }
+  function mediaMode(on) {
+    try { if (navigator.audioSession) navigator.audioSession.type = on ? "playback" : "auto"; } catch (e) {}
+    if (!window.Audio || !window.Blob || !window.URL) return;
+    if (on) {
+      if (!keepAwake) {
+        keepAwake = new Audio(silentWav());
+        keepAwake.loop = true;
+        keepAwake.setAttribute("playsinline", "");
+      }
+      var p = keepAwake.play();
+      if (p && p.catch) p.catch(function () {});
+    } else if (keepAwake) keepAwake.pause();
+  }
+
   // Call from a tap (like Start flight): phones only allow sound to start after a tap.
   function unlock() {
+    mediaMode(true);
     if (!ctx) {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -38,7 +66,7 @@
       buildRadio();
       loadClips();
     }
-    if (ctx.state === "suspended") ctx.resume();
+    if (ctx.state !== "running") ctx.resume();     // ("suspended", or "interrupted" on iPhones)
     // Phones also want the first spoken words to come from a tap: say nothing, quietly.
     if (speech && !unlock.spoke) {
       try { var u = new SpeechSynthesisUtterance(" "); u.volume = 0; speech.speak(u); } catch (e) {}
@@ -329,6 +357,7 @@
         if (on) ctx.resume();
         else setTimeout(function () { if (!flying && ctx.state === "running") ctx.suspend(); }, 800);
       }
+      if (!on) mediaMode(false);
     },
     engine: setEngine,
     // Stop any radio call that's playing (e.g. when you go back a step).
@@ -356,7 +385,16 @@
   // Quiet when the app is in the background; back on when it comes back.
   document.addEventListener("visibilitychange", function () {
     if (!ctx) return;
-    if (document.hidden) { stopTalking(); ctx.suspend(); }
+    if (document.hidden) { stopTalking(); ctx.suspend(); if (keepAwake) keepAwake.pause(); }
     else if (flying) ctx.resume();
+  });
+  // Phones can pause the sound on their own (a call, another app, coming back to the app) and
+  // only let it start again from a tap: so during a flight, any tap starts it again if needed.
+  ["pointerdown", "touchend", "keydown"].forEach(function (ev) {
+    document.addEventListener(ev, function () {
+      if (!flying || !enabled || !ctx) return;
+      if (ctx.state !== "running") ctx.resume();
+      if (keepAwake && keepAwake.paused) mediaMode(true);
+    }, true);
   });
 })();
