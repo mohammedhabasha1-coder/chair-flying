@@ -609,7 +609,17 @@
         S.lastName = seg.name;
         var c = document.getElementById("continue");
         c.onclick = afterSegment;
-        c.scrollIntoView({ block: "end", behavior: "smooth" });
+        // Scroll so Continue sits a little above the bottom of the screen (clear of a phone's
+        // bottom toolbar), and check again once the step list has finished growing in.
+        var showContinue = function () {
+          if (!document.body.contains(c)) return;
+          var r = c.getBoundingClientRect(), want = window.innerHeight - 110 - r.height;
+          if (Math.abs(r.top - want) > 30 && (r.top > want || r.top < Scene.height() + 60)) {
+            window.scrollTo({ top: Math.max(0, window.scrollY + r.top - want), behavior: "smooth" });
+          }
+        };
+        showContinue();
+        setTimeout(showContinue, 600);
         return;
       }
 

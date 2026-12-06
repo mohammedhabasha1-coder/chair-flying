@@ -2,7 +2,7 @@
   Lets the app open with no internet (after the first visit).
   It always tries the internet first, so your edits show up right away.
 */
-var CACHE = "chair-flying-v44";
+var CACHE = "chair-flying-v45";
 var FILES = [
   "./", "./index.html", "./style.css", "./game.js", "./data.js", "./scene.js", "./sound.js",
   "./manifest.json", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"
