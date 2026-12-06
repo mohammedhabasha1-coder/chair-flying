@@ -99,7 +99,7 @@ window.CHAIR_FLYING_DATA = {
                      base-65, turning-final, final, final-flaps,
                      final-55, final-aim, short-final, threshold,
                      roundout, flare, touchdown, nose-down, rollout,
-                     exit, clear, cleaned-up, north-hangars
+                     exit, clear, cleaned-up, dip-ahead, north-hangars
                    Engine failure: ef-start, ef-glide, ef-spot,
                      ef-mayday, ef-secure, ef-flaps, ef-master, ef-down
                    Go-around: ga-start, ga-power, ga-climb, ga-flaps1,
@@ -319,12 +319,9 @@ window.CHAIR_FLYING_DATA = {
           hint: "After a stable final comes the flare and touchdown.",
           situation: "Short final, stable, crossing the runway threshold.",
           steps: [
-            { at: "threshold", text: "Power to idle over the threshold",
+            { at: "roundout", text: "Power to idle over the threshold",     // rolls on past the threshold
               why: "Our SOP: power at idle by the time you cross the threshold.",
-              situation: "Power at idle, a few feet above runway {runway}." },
-            { at: "roundout", text: "Round out a few feet above the runway",
-              why: "Change from descending to flying level just above the runway.",
-              situation: "Floating just above runway {runway}, speed bleeding off." },
+              situation: "Power at idle, past the threshold and floating just above runway {runway}, speed bleeding off." },
             { at: "flare", text: "Hold it off, stay on centerline",
               why: "Let the speed bleed off. Our SOP: stay aligned over centerline in the flare." },
             { at: "touchdown", text: "Touch down on the main wheels",
@@ -367,9 +364,12 @@ window.CHAIR_FLYING_DATA = {
               ],
               situation: "Read back done. North on Bravo, left on Bravo 3, left on Alpha to the north hangars.",
               map: "taxi" },      // shows the taxi route as a moving map in the airport view
-            { at: "north-hangars", text: "Taxi with controls set for the wind",
+            { at: "dip-ahead", text: "Taxi with controls set for the wind",
               why: "Our SOP: position controls for the wind. On hot days keep the RPM up so the engine doesn't quit.",
-              situation: "Taxiing to the north hangars." }
+              situation: "Turning off Alpha toward the T-hangars. The dip is just ahead." },
+            { at: "north-hangars", text: "Cross the dip slowly at an angle (about 30\u00b0), stick forward and set for the wind",
+              why: "There's a dip right after you turn off Alpha into the T-hangars. Slow down a little from taxi speed and cross it at about 30\u00b0, so one wheel goes in at a time instead of all of them at once. Hold the stick forward, with the controls still set for the wind, then taxi on to the hangar.",
+              situation: "Across the dip. Taxiing into the T-hangar row." }
           ]
         }
       ],

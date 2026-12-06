@@ -43,6 +43,9 @@
   var CONNECTORS = [-3498, -3052, -1192, -54, 1102, 3038, 3508];   // Bravo 7 (south) ... Bravo 1 (north)
   var B3_X = CONNECTORS[4];    // Bravo 3 carries on west, past Alpha, to the north hangars
   var HANGAR_ROW_X = 487;      // the taxi lane between the first two T-hangar rows south of Bravo 3
+  // A drainage dip across the way in, just after the turn off Alpha: it runs north-south at z = y,
+  // from x0 to x1, half feet each side of its middle, depth feet deep. You cross it at an angle.
+  var DIP = { y: -840, x0: 405, x1: 625, half: 9, depth: 0.6 };
   var HOLD_Y = -200;           // hold short lines on the connectors (125 ft from the runway edge)
   var CLIMB_PITCH = 8;          // degrees nose up in the climb (Vy attitude)
   var TPA = 1011;              // 1,600 ft MSL pattern altitude, field elevation 589 ft
@@ -58,6 +61,8 @@
   // Before flying to some points the camera first turns to look somewhere for a moment:
   // before taxiing onto the runway it looks down final, to check nobody is landing.
   var LOOK_BEFORE = { "on-runway": "final" };
+  // Moves that go slower than the usual taxi speed (a share of it): across the dip.
+  var SLOWER = { "north-hangars": 0.45 };
   var LOOK_MS = 2600;
   // Before turning onto these legs, if a landmark is right there (like the Amazon warehouse at
   // the base turn on runway 18 right traffic), the camera looks at it first.
@@ -137,8 +142,10 @@
       { x: "exit", y: TAXI_Y, pwr: TAXI },              // onto Bravo
       { x: B3_X, y: TAXI_Y },                           // north on Bravo to Bravo 3
       { x: B3_X - 10, y: ALPHA_Y },                     // left (west) on Bravo 3 to Alpha
-      { x: HANGAR_ROW_X, y: ALPHA_Y },                  // left (south) on Alpha
-      { n: "north-hangars", x: HANGAR_ROW_X, y: -1110 } // right (west) into the hangar row
+      { x: 585, y: ALPHA_Y },                           // left (south) on Alpha, then right toward the T-hangars...
+      { n: "dip-ahead", x: 545, y: -788 },              // ...turning only part way: lined up about 30 deg to the dip
+      { x: 485, y: -892 },                              // across the dip at an angle (one wheel at a time), slowly
+      { n: "north-hangars", x: HANGAR_ROW_X, y: -1110 } // straighten out, west into the hangar row
     ],
     // Engine failure on climbout: glide straight ahead to a field.
     engineFailure: [
@@ -168,6 +175,42 @@
   function lerp(a, b, t) { return a + (b - a) * t; }
   function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  // How far below the ramp the ground is at x, z (feet; 0 away from the dip).
+  function dipDepth(x, z) {
+    var d = Math.abs(z - DIP.y);
+    if (x < DIP.x0 || x > DIP.x1 || d >= DIP.half) return 0;
+    return -DIP.depth * 0.5 * (1 + Math.cos(Math.PI * d / DIP.half));
+  }
+  // The airplane in the dip: its wheels (nose wheel 4 ft ahead, mains 1.5 ft behind and 3.1 ft
+  // each side) each sit on the ground, which sets its height, pitch and bank. near = close to it.
+  function dipPose(x, z, hdg) {
+    if (x < DIP.x0 - 40 || x > DIP.x1 + 40 || Math.abs(z - DIP.y) > 45) return null;
+    var h = hdg * Math.PI / 180, fx = Math.cos(h), fz = Math.sin(h), rx = -Math.sin(h), rz = Math.cos(h);
+    var nose = dipDepth(x + fx * 4, z + fz * 4),
+      left = dipDepth(x - fx * 1.5 - rx * 3.1, z - fz * 1.5 - rz * 3.1),
+      right = dipDepth(x - fx * 1.5 + rx * 3.1, z - fz * 1.5 + rz * 3.1), mains = (left + right) / 2;
+    return { alt: mains * 0.75 + nose * 0.25,
+             pitch: Math.atan2(nose - mains, 5.5) * 180 / Math.PI,
+             bank: Math.atan2(left - right, 6.2) * 180 / Math.PI };
+  }
+  // Near enough the dip to creep across it (DIP_SLOW times slower than the rest of the move)?
+  var DIP_SLOW = 10;
+  function inDipZone(x, z) { return x > DIP.x0 - 20 && x < DIP.x1 + 20 && Math.abs(z - DIP.y) < 20; }
+  // Cut a path into short steps where it crosses the dip, so the slow part starts and ends at the dip.
+  function dipSteps(path) {
+    var out = [path[0]];
+    for (var i = 1; i < path.length; i++) {
+      var a = path[i - 1], b = path[i], len = dist(a, b);
+      var near = Math.min(Math.abs(a.y - DIP.y), Math.abs(b.y - DIP.y)) < 120 || (a.y - DIP.y) * (b.y - DIP.y) < 0;
+      var n = near && a.x > DIP.x0 - 150 && a.x < DIP.x1 + 150 ? Math.ceil(len / 3) : 1;
+      for (var k = 1; k <= n; k++) {
+        var f = k / n;
+        out.push({ x: lerp(a.x, b.x, f), y: lerp(a.y, b.y, f), alt: lerp(a.alt, b.alt, f),
+                   s: a.s !== null && b.s !== null ? lerp(a.s, b.s, f) : null });
+      }
+    }
+    return out;
+  }
   function angDiff(a, b) { var d = (b - a) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; return d; }
   function hex(h) { return [parseInt(h.substr(1, 2), 16) / 255, parseInt(h.substr(3, 2), 16) / 255, parseInt(h.substr(5, 2), 16) / 255]; }
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1266,6 +1309,14 @@
       R(Math.min(r[0], r[2]) - 10, Math.min(r[1], r[3]) - 10, Math.max(r[0], r[2]) + 10, Math.max(r[1], r[3]) + 10, COL.apron);
     });
 
+    // The dip: a shallow concrete swale, darker in its middle, with a drain line along the bottom
+    var dg = g.createLinearGradient(0, DIP.y - DIP.half, 0, DIP.y + DIP.half);
+    dg.addColorStop(0, "rgba(40,42,44,0)"); dg.addColorStop(0.5, "rgba(40,42,44,0.38)"); dg.addColorStop(1, "rgba(40,42,44,0)");
+    g.fillStyle = dg; g.fillRect(DIP.x0, DIP.y - DIP.half, DIP.x1 - DIP.x0, DIP.half * 2);
+    L(DIP.x0, DIP.y - DIP.half, DIP.x1, DIP.y - DIP.half, "rgba(235,236,236,0.45)", 1.5);
+    L(DIP.x0, DIP.y + DIP.half, DIP.x1, DIP.y + DIP.half, "rgba(235,236,236,0.45)", 1.5);
+    L(DIP.x0, DIP.y, DIP.x1, DIP.y, "rgba(30,32,34,0.55)", 2);
+
     // Yellow taxiway centerlines
     function Y(pts) {
       g.strokeStyle = COL.yellow; g.lineWidth = 3; g.setLineDash([]);
@@ -1779,11 +1830,18 @@
       path = [{ x: st.pos.x, y: st.pos.y, alt: st.pos.alt, s: null },
               { x: target.x, y: target.y, alt: target.alt, s: isMain ? target.s : null }];
     }
-    var d = [0];
-    for (var i = 1; i < path.length; i++) d.push(d[i - 1] + dist(path[i - 1], path[i]));
-    var total = d[d.length - 1];
-    var speed = target.cam === "g" ? MOVE_SPEED.ground : MOVE_SPEED.air;   // feet per second (sped up)
-    var dur = Math.max(1800, Math.min(9000, 1000 * total / speed));
+    var dipped = mapped && R.samples === st.routes.main.samples && t.idx >= st.names["dip-ahead"].idx;
+    if (dipped) path = dipSteps(path);                              // (only the move across the dip)
+    var d = [0], e = [0];
+    for (var i = 1; i < path.length; i++) {
+      d.push(d[i - 1] + dist(path[i - 1], path[i]));
+      // e: the same, but the stretch across the dip counts DIP_SLOW times over, so you creep through it
+      var mx = (path[i - 1].x + path[i].x) / 2, mz = (path[i - 1].y + path[i].y) / 2;
+      e.push(e[i - 1] + (d[i] - d[i - 1]) * (inDipZone(mx, mz) ? DIP_SLOW : 1));
+    }
+    var total = d[d.length - 1], eTotal = e[e.length - 1];
+    var speed = (target.cam === "g" ? MOVE_SPEED.ground : MOVE_SPEED.air) * (SLOWER[name] || 1);   // feet per second (sped up)
+    var dur = Math.max(1800, Math.min(dipped ? 12000 : 9000, 1000 * eTotal / speed));
     if (st.queue.length) dur /= 1 + st.queue.length;               // catching up after quick taps
     if (reduceMotion || total < 1) dur = 0;
     var wait = 0, lk = st.names[LOOK_BEFORE[name]];
@@ -1799,7 +1857,7 @@
         }
       });
     }
-    st.anim = { path: path, d: d, total: total, dur: dur, t0: performance.now() + wait, done: t, from: st.ref, mapped: mapped };
+    st.anim = { path: path, d: d, e: e, eTotal: eTotal, total: total, dur: dur, t0: performance.now() + wait, done: t, from: st.ref, mapped: mapped && !dipped };
     st.pwrWant = target.pwr;                                       // the throttle for this step
     st.flapWant = FLAP_DEG[target.fl || 0];                        // and the flaps
     kick();
@@ -1883,10 +1941,10 @@
     if (a) {
       moving = true;
       var p = now < a.t0 ? 0 : a.dur ? Math.min(1, (now - a.t0) / a.dur) : 1;   // (waits while the camera looks)
-      var want = ease(p) * a.total, i = 0;
-      while (i < a.path.length - 2 && a.d[i + 1] < want) i++;
-      var A2 = a.path[i], B2 = a.path[i + 1] || A2, seg = a.d[i + 1] - a.d[i];
-      var f = seg > 0 ? (want - a.d[i]) / seg : 1;
+      var ee = a.e || a.d, want = ease(p) * (a.e ? a.eTotal : a.total), i = 0;
+      while (i < a.path.length - 2 && ee[i + 1] < want) i++;
+      var A2 = a.path[i], B2 = a.path[i + 1] || A2, seg = a.d[i + 1] - a.d[i], eseg = ee[i + 1] - ee[i];
+      var f = eseg > 0 ? (want - ee[i]) / eseg : 1;
       pos.x = lerp(A2.x, B2.x, f); pos.y = lerp(A2.y, B2.y, f); pos.alt = lerp(A2.alt, B2.alt, f);
       pos.s = A2.s !== null && B2.s !== null ? lerp(A2.s, B2.s, f) : null;
       a.seg = i;
@@ -1923,6 +1981,10 @@
     var bankRate = dt > 0 ? (at.bank - prevBank) / dt : 0;
     var ailWant = clamp(0.4 * bankRate + 0.15 * at.bank, -20, 20);
     var elevWant = clamp(-0.9 * Math.max(0, at.pitch) - 5 * (pitchWant - at.pitch), -22, 12);
+    // Crossing the dip: the wheels drop in and climb out one at a time (nose, then each main wheel,
+    // since you cross at an angle), so the airplane pitches and rocks; and the stick is forward.
+    var dip = st.dip = !airborne ? dipPose(pos.x, pos.y, at.hdg) : null;
+    if (dip) elevWant = 12;
     st.ail = (st.ail || 0) + (ailWant - (st.ail || 0)) * k(0.15);
     st.elev = (st.elev || 0) + (elevWant - (st.elev || 0)) * k(0.2);
     var controlsSettled = Math.abs(ailWant - st.ail) < 0.05 && Math.abs(elevWant - st.elev) < 0.05;
@@ -2035,7 +2097,9 @@
     M.rwy.forEach(function (m, i) { draw(m, null, { tex: T.rwy[i], unlit: true, detail: 0.7 }); });
 
     // Planes to draw: you, traffic ahead, and the one on the runway in a go-around.
-    var planes = [{ m: M.alpha, x: pos.x, y: pos.y, alt: pos.alt, hdg: at.hdg, pitch: at.pitch, bank: at.bank, me: true }];
+    var dip = st.dip;
+    var planes = [{ m: M.alpha, x: pos.x, y: pos.y, alt: pos.alt + (dip ? dip.alt : 0), hdg: at.hdg,
+                    pitch: at.pitch + (dip ? dip.pitch : 0), bank: at.bank + (dip ? dip.bank : 0), me: true }];
     var main = st.routes.main.samples;
     st.traffic.forEach(function (off) {
       // (Hidden while the go-around's airplane sits on the runway: that one is the traffic then.)
@@ -2232,6 +2296,9 @@
       text({ x: (B3_X + HANGAR_ROW_X) / 2, y: ALPHA_Y }, "A", { size: 0.9, dx: -fs * 0.8, id: "tm-A" });
       text({ x: rw.exit, y: -300 }, "B4", { size: 0.8, dy: fs * 0.9, id: "tm-B4" });
       text({ x: 90, y: -1110 }, "T-hangars", { size: 0.62, dy: fs * 0.75, id: "tm-H" });
+      out.push('<line x1="' + DIP.y + '" y1="' + (-DIP.x0) + '" x2="' + DIP.y + '" y2="' + (-DIP.x1) + '" stroke="#7a6a4f" stroke-width="' +
+        Math.round(fs * 0.35) + '" stroke-dasharray="' + Math.round(fs * 0.5) + ' ' + Math.round(fs * 0.3) + '"/>');
+      text({ x: DIP.x0, y: DIP.y }, "Dip", { size: 0.6, dy: fs * 0.7, id: "tm-dip" });
       text({ x: (box.x0 + box.x1) / 2, y: 75 }, "RUNWAY 18-36", { size: 0.6, rot: -90, dx: fs * 0.75, weight: 600 });
       // The route: faint first, then drawn in over it (the page animates it), and you
       var rpts = backPts.map(pt).join(" "), rw2 = Math.round(fs * 0.3);
@@ -2344,7 +2411,7 @@
   // Once you've read back Ground's taxi clearance, the 3D view fades into a map from above: where
   // you are (clear of the runway at Bravo 4), the route drawn in, then your airplane moving along
   // it, with each turn named as you reach it. Then it fades back to the 3D view. It takes about
-  // 18 seconds; "Back to 3D" (or tapping your next step) ends it early.
+  // 24 seconds; "Back to 3D" (or tapping your next step) ends it early.
   var MAP = null, MAP_FADE = 900;
   function taxiMap(r) {
     if (!el || el.hidden || glFailed) return;
@@ -2390,14 +2457,30 @@
     var turns = [[rw.exit, TAXI_Y, "Straight ahead onto Bravo", "tm-B4"],
                  [B3_X, TAXI_Y, "Right turn: north on Bravo", "tm-B"],
                  [B3_X - 10, ALPHA_Y, "Left turn onto Bravo 3", "tm-B3"],
-                 [HANGAR_ROW_X, ALPHA_Y, "Left turn: south on Alpha", "tm-A"],
-                 [null, null, "Right turn into the T-hangar row", "tm-H"]];
+                 [585, ALPHA_Y, "Left turn: south on Alpha", "tm-A"],
+                 [DIP.x0 + 110, DIP.y, "Right turn, part way: about 30\u00b0 to the dip. Slow down", "tm-dip"],
+                 [null, null, "Across the dip, stick forward, then into the T-hangar row", "tm-H"]];
     var ends = turns.map(function (w) {
       if (w[0] === null) return s0 + L;
       var best = s0, bd = 1e18;
       back.forEach(function (p) { var d = (p.x - w[0]) * (p.x - w[0]) + (p.y - w[1]) * (p.y - w[1]); if (d < bd) { bd = d; best = p.s; } });
       return best;
     });
+    // How far along the map's clock each point is: the short legs (Bravo 3, Alpha, the turn toward
+    // the T-hangars, the dip) go slower, so each caption stays up long enough to read.
+    var SLOW_LEG = [3, 1, 4.5, 2, 8, 3.5], ew = [0];
+    for (var bi = 1; bi < back.length; bi++) {
+      var ms = (back[bi].s + back[bi - 1].s) / 2, lg = 0;
+      while (lg < ends.length - 1 && ms > ends[lg]) lg++;
+      ew.push(ew[bi - 1] + (back[bi].s - back[bi - 1].s) * SLOW_LEG[lg]);
+    }
+    var E = ew[ew.length - 1];
+    function sAt(e) {
+      var j = 1;
+      while (j < back.length - 1 && ew[j] < e) j++;
+      var g = ew[j] - ew[j - 1];
+      return back[j - 1].s + (g > 0 ? (e - ew[j - 1]) / g : 0) * (back[j].s - back[j - 1].s);
+    }
 
     void div.offsetWidth;
     div.classList.add("on");
@@ -2409,10 +2492,12 @@
     });
     later(MAP_FADE + 6000, function () {
       me.classList.remove("here");
-      var T = 9000, t0 = performance.now(), leg = -1;
+      var T = 13000, t0 = performance.now(), leg = -1;
       function step(now) {
         if (MAP !== M) return;
-        var k = clamp((now - t0) / T, 0, 1), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, s = s0 + e * L;
+        // a steady pace, easing in for the first 12% and out for the last 12%
+        var k = clamp((now - t0) / T, 0, 1), ea = 0.12, v = 1 / (1 - ea);
+        var e = k < ea ? v * k * k / (2 * ea) : k > 1 - ea ? 1 - v * (1 - k) * (1 - k) / (2 * ea) : v * (k - ea / 2), s = sAt(e * E);
         put(s);
         var li = 0;
         while (li < ends.length - 1 && s > ends[li]) li++;

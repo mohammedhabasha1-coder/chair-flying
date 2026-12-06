@@ -10,11 +10,16 @@
   "use strict";
 
   var ctx = null, master = null, engineBus = null, engineFade = null, eng = null, noiseBuf = null;
-  // At full throttle the engine is loud for a long time (the takeoff and climb), so after
-  // FADE_AFTER seconds it slowly gets quieter, to FADE_TO of its normal volume over FADE_OVER
-  // seconds. Once you come off full power (about 4,800 RPM at the top of the climb) it comes back
-  // up over FADE_BACK seconds.
-  var FADE_AFTER = 8, FADE_OVER = 12, FADE_TO = 0.3, FADE_BACK = 3, FULL_RPM = 0.95;
+  // Above idle the engine would drone on for a long time, so once a power setting has been held a
+  // while it slowly gets quieter over FADE_OVER seconds: to FADE_TO of its normal volume after
+  // FADE_AFTER seconds at full throttle (the takeoff and climb), to CRUISE_TO after OTHER_AFTER
+  // seconds at cruise (about 4,800 RPM, crosswind and downwind), and to OTHER_TO after OTHER_AFTER
+  // seconds at any other power (approach, about 3,500 RPM, and taxi power). At idle it stays at
+  // full volume. Each time the power changes it first comes back up over FADE_BACK seconds.
+  // (rpm here is 0 to 1: idle is 0.2, below IDLE_RPM; cruise is 0.75, between CRUISE_RPM and
+  // FULL_RPM; full throttle is above FULL_RPM.)
+  var FADE_AFTER = 8, OTHER_AFTER = 5, FADE_OVER = 6, FADE_TO = 0.3, CRUISE_TO = 0.5, OTHER_TO = 0.6, FADE_BACK = 3,
+    FULL_RPM = 0.95, CRUISE_RPM = 0.65, IDLE_RPM = 0.25;
   var enabled = true, flying = false;
   var queue = [], talking = false, talkTimer = 0, talkGen = 0;
   var clips = null, clipFiles = {}, clipBuffers = {}, playing = null;   // the voice clips
@@ -137,7 +142,7 @@
   // rpm: 0 (stopped) to 1 (full power), as the 3D view works it out. running: false after an engine failure.
   function setEngine(rpm, running, now) {
     if (!eng) return;
-    fullPower(running && rpm > FULL_RPM);
+    powerFade(!running || rpm < IDLE_RPM ? 0 : rpm > FULL_RPM ? 2 : rpm >= CRUISE_RPM ? 1 : 3);
     if (!now && Math.abs(rpm - eng.last) < 0.003 && running === eng.lastRun) return;
     eng.last = rpm; eng.lastRun = running;
     var t = ctx.currentTime, k = now ? 0.01 : 0.12;
@@ -154,18 +159,19 @@
     eng.gHiss.gain.setTargetAtTime(0.03 + 0.12 * Math.min(1, rpm), t, k);
   }
 
-  // Full throttle starts or ends: schedule the slow fade, or bring the volume back.
-  function fullPower(on, quick) {
-    if (!engineFade || on === eng.full) return;
-    eng.full = on;
+  // The power setting changed (level 0 = idle or engine off, 1 = cruise, 2 = full throttle,
+  // 3 = any other power): bring the volume back up, then (above idle) schedule the slow fade.
+  function powerFade(level, quick) {
+    if (!engineFade || level === eng.level) return;
+    eng.level = level;
     var t = ctx.currentTime, g = engineFade.gain, v = g.value;
     g.cancelScheduledValues(t);
     g.setValueAtTime(v, t);
-    if (on) {
-      g.setValueAtTime(v, t + FADE_AFTER);
-      g.linearRampToValueAtTime(FADE_TO, t + FADE_AFTER + FADE_OVER);
-    } else {
-      g.linearRampToValueAtTime(1, t + (quick ? 0.05 : FADE_BACK));
+    g.linearRampToValueAtTime(1, t + (quick ? 0.05 : FADE_BACK));
+    if (level > 0) {
+      var after = level === 2 ? FADE_AFTER : OTHER_AFTER;
+      g.setValueAtTime(1, t + after);
+      g.linearRampToValueAtTime(level === 2 ? FADE_TO : level === 1 ? CRUISE_TO : OTHER_TO, t + after + FADE_OVER);
     }
   }
 
@@ -374,7 +380,7 @@
     // A flight starts or ends: the engine runs only while flying.
     flying: function (on) {
       flying = !!on;
-      if (!on) { stopTalking(); if (eng) fullPower(false, true); }
+      if (!on) { stopTalking(); if (eng) powerFade(0, true); }
       engineLevel();
       // Between flights, let the sound system sleep (saves battery) once the engine has faded out.
       if (ctx) {
