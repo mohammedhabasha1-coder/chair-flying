@@ -1736,6 +1736,7 @@
 
   // Put the airplane at a point right away (no flying there), e.g. when you go back a step.
   function place(name) {
+    closeMap(true);
     var t = st && el && !el.hidden && st.names[name];
     if (!t) return;
     st.queue = []; st.anim = null; st.look = null;
@@ -1756,6 +1757,7 @@
   // Fly to a point. Calls made while the airplane is still moving wait their turn.
   function go(name) {
     if (!st || !name || el.hidden) return;
+    closeMap(false);
     if (!st.names[name]) { if (window.console) console.warn("Map: no point called " + name); return; }
     st.queue.push(name);
     if (!st.anim) next();
@@ -1806,6 +1808,7 @@
   // Go back to an earlier point (when you go back a step): the airplane slowly runs backward
   // along the way it came, nose still pointing ahead, like rewinding a video.
   function back(name) {
+    closeMap(true);
     var t = st && el && !el.hidden && st.names[name];
     if (!t) return;
     st.queue = []; st.look = null;
@@ -1855,6 +1858,7 @@
   }
 
   function hide() {
+    closeMap(true);
     if (el) el.hidden = true;
     document.body.classList.remove("flying");
     if (raf) cancelAnimationFrame(raf);
@@ -2132,10 +2136,12 @@
   var DIAG = { pave: "#c3c6c9", bldg: "#26292c", rwy: "#151515", ink: "#15191d", route: "#d1261c",
                pattern: "#1463c4", note: "#3d4750", font: "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" };
 
-  function diagram(r, which) {
+  // which = "pattern", "taxi", or "live" (the taxi map that plays in the 3D view: zoomed in on
+  // the way back to the hangars, shaped to fit `aspect` = width / height, see taxiMap()).
+  function diagram(r, which, aspect) {
     r = r || {};
     var rw = runwaySetup(r, 0), R = buildRoute(ROUTES.main, rw), S = R.samples, N = R.named;
-    var taxi = which === "taxi", out = [];
+    var live = which === "live", taxi = which === "taxi" || live, out = [];
     function X(p) { return Math.round(p.y); }            // drawing across = east
     function Yd(p) { return Math.round(-p.x); }          // drawing down = south
     function pt(p) { return X(p) + "," + Yd(p); }
@@ -2147,8 +2153,20 @@
     function samplesBetween(a, b) { return S.slice(N[a], N[b] + 1); }
 
     // What's in the picture
-    var air = samplesBetween("liftoff", "touchdown"), box;
-    if (taxi) box = { x0: -3800, x1: 3800, y0: -2300, y1: 1500 };
+    var air = samplesBetween("liftoff", "touchdown"), box, backPts = S.slice(N["exit"]);
+    if (live) {
+      box = { x0: 1e9, x1: -1e9, y0: 1e9, y1: 250 };
+      backPts.forEach(function (p) {
+        box.x0 = Math.min(box.x0, p.x); box.x1 = Math.max(box.x1, p.x);
+        box.y0 = Math.min(box.y0, p.y); box.y1 = Math.max(box.y1, p.y);
+      });
+      // (extra room at the bottom for the caption, and at the top for the title)
+      box.x0 -= 1000; box.x1 += 560; box.y0 -= 380;
+      // Widen or heighten it to the shape of the view, so it fills it
+      var bwid = box.y1 - box.y0, bhgt = box.x1 - box.x0, A = aspect || 1.3;
+      if (bwid / bhgt < A) { var ex = (bhgt * A - bwid) / 2; box.y0 -= ex; box.y1 += ex; }
+      else { var ey = (bwid / A - bhgt) / 2; box.x0 -= ey; box.x1 += ey; }
+    } else if (taxi) box = { x0: -3800, x1: 3800, y0: -2300, y1: 1500 };
     else {
       box = { x0: -HALF, x1: HALF, y0: -200, y1: 200 };
       air.forEach(function (p) {
@@ -2158,10 +2176,10 @@
       // Room round the sides for the leg names and the airport (it reaches 2,300 ft west)
       box.x0 -= 1100; box.x1 += 1500; box.y0 -= 2600; box.y1 += 2600;
     }
-    var W = box.y1 - box.y0, H = box.x1 - box.x0, fs = Math.round(W / (taxi ? 24 : 22)), sw = Math.round(fs * 0.28);
+    var W = box.y1 - box.y0, H = box.x1 - box.x0, fs = Math.round(W / (live ? 19 : taxi ? 24 : 22)), sw = Math.round(fs * 0.28);
     function text(p, s, opt) {
       opt = opt || {};
-      out.push('<text x="' + Math.round(p.y + (opt.dx || 0)) + '" y="' + Math.round(-p.x + (opt.dy || 0)) + '"' +
+      out.push('<text' + (opt.id ? ' id="' + opt.id + '"' : '') + ' x="' + Math.round(p.y + (opt.dx || 0)) + '" y="' + Math.round(-p.x + (opt.dy || 0)) + '"' +
         ' font-size="' + Math.round(fs * (opt.size || 1)) + '" font-weight="' + (opt.weight || 700) + '"' +
         ' text-anchor="' + (opt.anchor || "middle") + '" dominant-baseline="middle" fill="' + (opt.col || DIAG.ink) + '"' +
         (opt.rot ? ' transform="rotate(' + opt.rot + ' ' + Math.round(p.y + (opt.dx || 0)) + ' ' + Math.round(-p.x + (opt.dy || 0)) + ')"' : '') +
@@ -2207,7 +2225,25 @@
     text({ x: -HALF - numOff, y: numSide }, "36", { size: taxi ? 1.05 : 0.8 });
     text({ x: HALF + numOff, y: numSide }, "18", { size: taxi ? 1.05 : 0.8 });
 
-    if (taxi) {
+    if (live) {
+      // Names of the taxiways you use (each lights up as you reach it)
+      text({ x: (rw.exit + B3_X) / 2, y: TAXI_Y }, "B", { size: 0.9, dx: fs * 0.8, id: "tm-B" });
+      text({ x: B3_X, y: (TAXI_Y + ALPHA_Y) / 2 }, "B3", { size: 0.8, dy: -fs * 0.85, id: "tm-B3" });
+      text({ x: (B3_X + HANGAR_ROW_X) / 2, y: ALPHA_Y }, "A", { size: 0.9, dx: -fs * 0.8, id: "tm-A" });
+      text({ x: rw.exit, y: -300 }, "B4", { size: 0.8, dy: fs * 0.9, id: "tm-B4" });
+      text({ x: 90, y: -1110 }, "T-hangars", { size: 0.62, dy: fs * 0.75, id: "tm-H" });
+      text({ x: (box.x0 + box.x1) / 2, y: 75 }, "RUNWAY 18-36", { size: 0.6, rot: -90, dx: fs * 0.75, weight: 600 });
+      // The route: faint first, then drawn in over it (the page animates it), and you
+      var rpts = backPts.map(pt).join(" "), rw2 = Math.round(fs * 0.3);
+      out.push('<polyline id="tm-plan" points="' + rpts + '" fill="none" stroke="' + DIAG.route + '" stroke-opacity=".2" stroke-width="' + rw2 +
+        '" stroke-linejoin="round" stroke-linecap="round"/>');
+      out.push('<polyline id="tm-route" points="' + rpts + '" fill="none" stroke="' + DIAG.route + '" stroke-width="' + rw2 +
+        '" stroke-linejoin="round" stroke-linecap="round"/>');
+      var k = (fs * 0.075).toFixed(2);
+      out.push('<g id="tm-me"><circle class="tm-pulse" r="' + Math.round(fs * 1.1) + '" fill="' + DIAG.pattern + '" fill-opacity=".3"/>' +
+        '<path transform="scale(' + k + ')" fill="' + DIAG.pattern + '" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" d="' +
+        'M0,-10 L1.8,-4 L1.8,-1.5 L10,1.5 L10,3.5 L1.8,2.2 L1.3,7 L4.2,8.8 L4.2,10.4 L0,9.6 L-4.2,10.4 L-4.2,8.8 L-1.3,7 L-1.8,2.2 L-10,3.5 L-10,1.5 L-1.8,-1.5 L-1.8,-4 Z"/></g>');
+    } else if (taxi) {
       // Taxiway names
       [[2300, ALPHA_Y], [-1900, -745]].forEach(function (a) { text({ x: a[0], y: a[1] }, "A", { size: 0.9, dx: -fs * 0.9 }); });
       [[2300, TAXI_Y], [-1900, TAXI_Y]].forEach(function (a) { text({ x: a[0], y: a[1] }, "B", { size: 0.9, dx: fs * 0.1 }); });
@@ -2291,17 +2327,119 @@
       text(mid, "1,600 ft MSL", { size: 0.62, weight: 600, dy: fs * 0.45, col: DIAG.note });
     }
     // North arrow, in the top corner away from the pattern
-    var nx = !taxi && rw.side < 0 ? box.y1 - fs * 1.2 : taxi ? box.y1 - fs * 1.2 : box.y0 + fs * 1.2, ny = -box.x1 + fs * 1.4;
+    var nx = live ? box.y0 + fs * 1.2 : !taxi && rw.side < 0 ? box.y1 - fs * 1.2 : taxi ? box.y1 - fs * 1.2 : box.y0 + fs * 1.2,
+      ny = -box.x1 + fs * (live ? 3.2 : 1.4);
     out.push('<path d="M' + Math.round(nx) + ',' + Math.round(ny - fs * 0.9) + ' L' + Math.round(nx + fs * 0.45) + ',' + Math.round(ny + fs * 0.6) +
       ' L' + Math.round(nx) + ',' + Math.round(ny + fs * 0.25) + ' L' + Math.round(nx - fs * 0.45) + ',' + Math.round(ny + fs * 0.6) + 'Z" fill="' + DIAG.ink + '"/>');
     out.push('<text x="' + Math.round(nx) + '" y="' + Math.round(ny + fs * 1.45) + '" font-size="' + Math.round(fs * 0.7) + '" font-weight="700" text-anchor="middle" fill="' + DIAG.ink + '">N</text>');
 
     return '<svg class="airport-diagram" viewBox="' + box.y0 + ' ' + (-box.x1) + ' ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg"' +
       ' font-family="' + DIAG.font + '" role="img" aria-label="' +
-      (taxi ? "Airport diagram: landing roll, exit at Bravo 4 and taxi via Bravo, Bravo 3 and Alpha to the north hangars"
+      (live ? "Taxi map: from Bravo 4 via Bravo, Bravo 3 and Alpha to the north hangars"
+       : taxi ? "Airport diagram: landing roll, exit at Bravo 4 and taxi via Bravo, Bravo 3 and Alpha to the north hangars"
             : "Traffic pattern for runway " + (r.id || "") + ", " + (r.dir || "") + " traffic") + '">' + out.join("") + '</svg>';
   }
 
+  /* ---------------- the taxi map (plays in the 3D view) ---------------- */
+  // Once you've read back Ground's taxi clearance, the 3D view fades into a map from above: where
+  // you are (clear of the runway at Bravo 4), the route drawn in, then your airplane moving along
+  // it, with each turn named as you reach it. Then it fades back to the 3D view. It takes about
+  // 18 seconds; "Back to 3D" (or tapping your next step) ends it early.
+  var MAP = null, MAP_FADE = 900;
+  function taxiMap(r) {
+    if (!el || el.hidden || glFailed) return;
+    closeMap(true);
+    r = r || {};
+    var box = el.querySelector(".scene-box"), bw = box.clientWidth, bh = box.clientHeight;
+    var rw = runwaySetup(r, 0), R = buildRoute(ROUTES.main, rw), back = R.samples.slice(R.named["exit"]);
+    var div = document.createElement("div");
+    div.className = "scene-map";
+    div.innerHTML = diagram(r, "live", bw / Math.max(1, bh)) +
+      '<div class="tm-title">Taxi to the north hangars</div><div class="tm-cap" aria-live="polite"></div>' +
+      '<button class="tm-skip" type="button">Back to 3D ›</button>';
+    box.appendChild(div);
+    var M = MAP = { div: div, timers: [], raf: 0 };
+    var cap = div.querySelector(".tm-cap"), me = div.querySelector("#tm-me"), route = div.querySelector("#tm-route");
+    div.querySelector(".tm-skip").onclick = function () { closeMap(false); };
+    function later(ms, fn) { M.timers.push(setTimeout(fn, ms)); }
+    function say(t) {
+      cap.classList.remove("on");
+      later(200, function () { cap.textContent = t; cap.classList.add("on"); });
+    }
+    function light(id) {
+      Array.prototype.forEach.call(div.querySelectorAll(".tm-on"), function (e) { e.classList.remove("tm-on"); });
+      var e = id && div.querySelector("#" + id);
+      if (e) e.classList.add("tm-on");
+    }
+    // Where you are s feet along the route, and which way you're pointing (on the map: up = north)
+    var s0 = back[0].s, L = back[back.length - 1].s - s0;
+    function put(s) {
+      var i = 1;
+      while (i < back.length - 1 && back[i].s < s) i++;
+      var a = back[i - 1], b = back[i], f = clamp((s - a.s) / ((b.s - a.s) || 1), 0, 1);
+      // (some route points sit on the same spot, so point the nose at the next one that moves)
+      var j = i;
+      while (j < back.length - 1 && Math.abs(back[j].x - a.x) + Math.abs(back[j].y - a.y) < 1) j++;
+      var ang = Math.atan2(-(back[j].x - a.x), back[j].y - a.y) * 180 / Math.PI + 90;
+      me.setAttribute("transform", "translate(" + lerp(a.y, b.y, f).toFixed(1) + " " + (-lerp(a.x, b.x, f)).toFixed(1) + ") rotate(" + ang.toFixed(1) + ")");
+    }
+    put(s0);
+    route.style.strokeDasharray = L + " " + L;
+    route.style.strokeDashoffset = L;
+    // The turns, and how far along the route each one ends
+    var turns = [[rw.exit, TAXI_Y, "Straight ahead onto Bravo", "tm-B4"],
+                 [B3_X, TAXI_Y, "Right turn: north on Bravo", "tm-B"],
+                 [B3_X - 10, ALPHA_Y, "Left turn onto Bravo 3", "tm-B3"],
+                 [HANGAR_ROW_X, ALPHA_Y, "Left turn: south on Alpha", "tm-A"],
+                 [null, null, "Right turn into the T-hangar row", "tm-H"]];
+    var ends = turns.map(function (w) {
+      if (w[0] === null) return s0 + L;
+      var best = s0, bd = 1e18;
+      back.forEach(function (p) { var d = (p.x - w[0]) * (p.x - w[0]) + (p.y - w[1]) * (p.y - w[1]); if (d < bd) { bd = d; best = p.s; } });
+      return best;
+    });
+
+    void div.offsetWidth;
+    div.classList.add("on");
+    later(MAP_FADE, function () { me.classList.add("here"); say("You are here: clear of runway " + (r.id || "") + " at " + (r.exit || "Bravo 4")); });
+    later(MAP_FADE + 2800, function () {
+      say("Ground: taxi via " + (r.taxiRoute || "Bravo, Bravo 3, Alpha"));
+      route.style.transition = "stroke-dashoffset 2.6s ease-in-out";
+      route.style.strokeDashoffset = 0;
+    });
+    later(MAP_FADE + 6000, function () {
+      me.classList.remove("here");
+      var T = 9000, t0 = performance.now(), leg = -1;
+      function step(now) {
+        if (MAP !== M) return;
+        var k = clamp((now - t0) / T, 0, 1), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, s = s0 + e * L;
+        put(s);
+        var li = 0;
+        while (li < ends.length - 1 && s > ends[li]) li++;
+        if (li !== leg) { leg = li; say(turns[li][2]); light(turns[li][3]); }
+        if (k < 1) { M.raf = requestAnimationFrame(step); return; }
+        later(500, function () {
+          light("tm-H"); me.classList.add("here");
+          say("North hangars: park in the T-hangar row");
+          later(2800, function () { closeMap(false); });
+        });
+      }
+      M.raf = requestAnimationFrame(step);
+    });
+  }
+  // Fade the taxi map away (or take it away at once), back to the 3D view.
+  function closeMap(instant) {
+    var M = MAP;
+    if (!M) return;
+    MAP = null;
+    M.timers.forEach(clearTimeout);
+    cancelAnimationFrame(M.raf);
+    function gone() { if (M.div.parentNode) M.div.parentNode.removeChild(M.div); }
+    if (instant || reduceMotion) gone();
+    else { M.div.classList.remove("on"); setTimeout(gone, MAP_FADE); }
+  }
+
   window.ChairFlyingScene = { start: start, go: go, back: back, place: place, runwayTraffic: setRunwayTraffic, hide: hide, height: height, diagram: diagram,
+    taxiMap: taxiMap,
     _state: function () { return st; } };   // for testing only
 })();

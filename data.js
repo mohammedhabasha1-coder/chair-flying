@@ -365,7 +365,8 @@ window.CHAIR_FLYING_DATA = {
                 "Read back: \"Taxi to the north hangars via Bravo 3, {callsign}.\"",
                 "Read back: \"Roger, {callsign}.\""
               ],
-              situation: "Read back done. North on Bravo, left on Bravo 3, left on Alpha to the north hangars." },
+              situation: "Read back done. North on Bravo, left on Bravo 3, left on Alpha to the north hangars.",
+              map: "taxi" },      // shows the taxi route as a moving map in the airport view
             { at: "north-hangars", text: "Taxi with controls set for the wind",
               why: "Our SOP: position controls for the wind. On hot days keep the RPM up so the engine doesn't quit.",
               situation: "Taxiing to the north hangars." }

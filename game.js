@@ -193,21 +193,13 @@
 
   /* ---------------- airport diagram ---------------- */
 
-  // The pattern and the taxi route back, drawn from above like the FAA diagram (scene.js draws them).
+  // The traffic pattern, drawn from above like the FAA diagram (scene.js draws it). The taxi
+  // route back to the hangars isn't here: it plays as a moving map in the 3D view, once you've
+  // read back Ground's taxi clearance (a step with map: "taxi").
   function diagramHtml(rwy) {
     if (!rwy || !rwy.id || !Scene.diagram) return "";
-    var cs = esc(S.plane.callsign || S.plane.tail);
     return '<figure class="diagram"><figcaption><strong>Runway ' + esc(rwy.id) + ', ' + esc(rwy.dir) + ' traffic</strong>' +
-      'Take off, fly the pattern, land.</figcaption>' + Scene.diagram(rwy, "pattern") + '</figure>' +
-      '<figure class="diagram"><figcaption><strong>After landing: back to the north hangars</strong>' +
-      'Exit at ' + esc(rwy.exit || "") + ', then taxi via ' + esc(rwy.taxiRoute || "") + '.</figcaption>' +
-      Scene.diagram(rwy, "taxi") +
-      '<p class="diagram-call"><span class="k">You</span> “McKinney Ground, ' + cs + ', clear of runway ' + esc(rwy.id) +
-      ' at ' + esc(rwy.exit || "") + ', taxi to the north hangars.”</p>' +
-      '<p class="diagram-call"><span class="k">Ground</span> “' + cs + ', taxi to the north hangars via ' + esc(rwy.taxiRoute || "") + '.”</p>' +
-      '<p class="diagram-call"><span class="k">You</span> “Taxi to the north hangars via ' + esc(rwy.taxiRoute || "") + ', ' + cs + '.”</p>' +
-      '<p class="diagram-how">North on Bravo, left on Bravo 3, left (south) on Alpha, then right into the hangar row.</p>' +
-      '</figure>';
+      'Take off, fly the pattern, land.</figcaption>' + Scene.diagram(rwy, "pattern") + '</figure>';
   }
 
   /* ---------------- screen 4: briefing / options ---------------- */
@@ -244,8 +236,8 @@
       '<p class="lead">' + esc(sc.airport || "") + ' · ' + esc(type.name) + '</p>' +
       (runways.length ? '<h3>Runway</h3><div class="chips">' + chips + '</div>' : '') +
       (sc.map && Scene.diagram && runways.length ?
-        '<h3>Airport diagram</h3>' +
-        '<details class="card diagram-card" id="diagram"><summary>Pattern and taxi route</summary>' +
+        '<h3>Pattern diagram</h3>' +
+        '<details class="card diagram-card" id="diagram"><summary>Traffic pattern</summary>' +
         '<div id="diagram-body"></div></details>'
         : '') +
       (hasProblems ?
@@ -385,7 +377,7 @@
     return '<div class="topbar flight-bar"><button class="icon-btn" id="quit">✕ Quit</button>' +
       '<div class="title">' + esc(S.plane.tail) + ' · ' + esc(S.scenario.title) +
       (S.vars.runway ? ' · Rwy ' + esc(S.vars.runway) : '') + '</div>' +
-      (S.scenario.map && Scene.diagram && S.rwy && S.rwy.id ? '<button class="icon-btn" id="diagram-btn" aria-label="Airport diagram">Map</button>' : '') +
+      (S.scenario.map && Scene.diagram && S.rwy && S.rwy.id ? '<button class="icon-btn" id="diagram-btn" aria-label="Pattern diagram">Map</button>' : '') +
       '<button class="icon-btn" id="sound" aria-label="Sound" aria-pressed="' + !prefs.noSound + '">' +
       (prefs.noSound ? '🔇' : '🔊') + '</button></div>' +
       '<div class="progress" aria-label="Flight progress"><div style="width:' + pct + '%"></div></div>';
@@ -417,6 +409,13 @@
     if (!at) return;
     S.sceneAt = at;
     Scene.go(at);
+  }
+
+  // A step is done: move the airplane, say its radio call, and show the taxi map if it has one.
+  function stepDone(step) {
+    flyTo(step.at);
+    speakStep(step);
+    if (step.map === "taxi" && S.sceneAt !== null && Scene.taxiMap) Scene.taxiMap(S.rwy);
   }
 
   // Say a finished step's radio call out loud, then Tower's reply if its situation has one.
@@ -642,8 +641,7 @@
           el.classList.add("right");
           app.querySelectorAll("[data-s], [data-w]").forEach(function (b) { if (b !== el) b.classList.add("leaving"); });
           var from = S.sceneAt;
-          flyTo(steps[i].at);
-          speakStep(steps[i]);
+          stepDone(steps[i]);
           setTimeout(function () {
             done.push({ i: i, missed: false, from: from });
             next++;
@@ -664,8 +662,7 @@
             (want.why ? '<div class="k">Why</div><p class="why">' + fill(want.why) + '</p>' : ''),
             function () {
               var from = S.sceneAt;
-              flyTo(steps[next].at);
-              speakStep(steps[next]);
+              stepDone(steps[next]);
               done.push({ i: next, missed: true, miss: miss, from: from });
               next++;
               busy = false;

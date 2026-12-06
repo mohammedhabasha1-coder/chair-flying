@@ -297,3 +297,31 @@ body.flying #app { padding-top: 0; }
 .diagram-call .k { display: inline-block; min-width: 58px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .diagram-how { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
 .sheet .diagram:first-child { margin-top: 0; }
+
+/* The taxi map: fades in over the 3D view after you read back Ground's taxi clearance. */
+.scene-map {
+  position: absolute; inset: 0; z-index: 3; background: #fff;
+  opacity: 0; transform: scale(1.04); transition: opacity .9s ease, transform .9s ease;
+}
+.scene-map.on { opacity: 1; transform: none; }
+.scene-map .airport-diagram { display: block; width: 100%; height: 100%; max-height: none; border-radius: 0; }
+.scene-map text { transition: fill .3s ease; }
+.scene-map text.tm-on { fill: #d1261c; }
+.tm-pulse { opacity: 0; transform-box: fill-box; transform-origin: center; }
+#tm-me.here .tm-pulse { animation: tmPulse 1.3s ease-out infinite; }
+@keyframes tmPulse { from { transform: scale(.35); opacity: .9; } to { transform: scale(1.6); opacity: 0; } }
+.tm-title {
+  position: absolute; top: 8px; left: 8px; padding: 4px 9px; border-radius: 8px;
+  background: rgba(12, 20, 30, .8); color: #fff; font-size: 12px; font-weight: 700;
+}
+.tm-cap {
+  position: absolute; left: 50%; bottom: 10px; max-width: 92%; padding: 6px 12px; border-radius: 10px;
+  background: rgba(12, 20, 30, .85); color: #fff; font-size: 13px; font-weight: 700; text-align: center;
+  opacity: 0; transform: translate(-50%, 6px); transition: opacity .3s ease, transform .3s ease;
+}
+.tm-cap.on { opacity: 1; transform: translate(-50%, 0); }
+.tm-skip {
+  position: absolute; top: 8px; right: 8px; border: 0; border-radius: 8px; padding: 5px 9px; cursor: pointer;
+  background: rgba(255, 255, 255, .92); color: #15191d; font-size: 12px; font-weight: 700;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+}
