@@ -151,6 +151,8 @@ h3 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: v
 .toggle[aria-pressed="true"] .knob::after { left: 23px; }
 .toggle .txt { flex: 1; font-weight: 600; }
 .toggle .txt .sub { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
+.toggle:disabled { cursor: not-allowed; transform: none; }
+.toggle:disabled > * { opacity: .45; }   /* (the page's entrance animation holds the button itself at full opacity) */
 
 /* ---------- Speeds table ---------- */
 details.card summary { font-weight: 700; cursor: pointer; min-height: 32px; display: flex; align-items: center; }
@@ -225,6 +227,7 @@ details.card summary { font-weight: 700; cursor: pointer; min-height: 32px; disp
   .big-btn:not(.right):not(.wrong):not(.leaving):hover { border-color: var(--accent); box-shadow: 0 4px 14px rgba(16, 32, 48, .12); transform: translateY(-1px); }
   .big-btn.primary:hover { filter: brightness(1.06); }
   .chip:hover, .toggle:hover, .undo-btn:hover { border-color: var(--accent); }
+  .toggle:disabled:hover { border-color: var(--line); }
   .icon-btn:hover { box-shadow: 0 3px 10px rgba(16, 32, 48, .14); }
 }
 

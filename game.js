@@ -7,6 +7,12 @@
   "use strict";
 
   var DATA = window.CHAIR_FLYING_DATA;
+  // The "Surprise problem" toggle is turned off for now (shown greyed out, and no problems happen).
+  // Set this to true to bring it back.
+  var SURPRISE_ALLOWED = false;
+  // The airport map (the 3D view) is always on for now: its toggle is greyed out, switched on.
+  // Set this to false to let it be turned off again.
+  var MAP_ALWAYS_ON = true;
   // The airport map at the top of the screen (scene.js). Does nothing if it's missing.
   var noop = function () {};
   var Scene = window.ChairFlyingScene ||
@@ -214,6 +220,7 @@
     var type = DATA.airplaneTypes[S.plane.type] || { name: "", speeds: [] };
     var runways = sc.runways || [];
     var hasProblems = (sc.problems || []).length > 0;
+    var surpriseOn = SURPRISE_ALLOWED && !!prefs.surprise;
     var pick = prefs.runway || "random";
     if (pick !== "random" && !runways.some(function (r) { return rwyKey(r) === pick; })) pick = "random";
 
@@ -242,15 +249,17 @@
         : '') +
       (hasProblems ?
         '<h3>Extra challenge</h3>' +
-        '<button class="toggle" id="surprise" aria-pressed="' + !!prefs.surprise + '">' +
+        '<button class="toggle" id="surprise" aria-pressed="' + surpriseOn + '"' + (SURPRISE_ALLOWED ? '' : ' disabled') + '>' +
         '<span class="knob"></span><span class="txt">Surprise problem' +
-        '<span class="sub">Something may go wrong during the flight, like an engine failure or a go-around.</span></span></button>'
+        '<span class="sub">' + (SURPRISE_ALLOWED ? 'Something may go wrong during the flight, like an engine failure or a go-around.'
+          : 'Turned off for now.') + '</span></span></button>'
         : '') +
       (sc.map ?
         '<h3>Airport map</h3>' +
-        '<button class="toggle" id="map-toggle" aria-pressed="' + !prefs.noMap + '">' +
+        '<button class="toggle" id="map-toggle" aria-pressed="' + (MAP_ALWAYS_ON || !prefs.noMap) + '"' + (MAP_ALWAYS_ON ? ' disabled' : '') + '>' +
         '<span class="knob"></span><span class="txt">Show the airport' +
-        '<span class="sub">Watch your airplane at ' + esc(sc.airport || "the airport") + ' move with each step.</span></span></button>'
+        '<span class="sub">Watch your airplane at ' + esc(sc.airport || "the airport") + ' move with each step.' +
+        (MAP_ALWAYS_ON ? ' Always on.' : '') + '</span></span></button>'
         : '') +
       '<h3>Sound</h3>' +
       '<button class="toggle" id="sound-toggle" aria-pressed="' + !prefs.noSound + '">' +
@@ -279,12 +288,12 @@
       if (dg && dg.open) drawDiagram();
     });
     var t = document.getElementById("surprise");
-    if (t) t.onclick = function () {
+    if (t && SURPRISE_ALLOWED) t.onclick = function () {
       prefs.surprise = !prefs.surprise; savePrefs();
       t.setAttribute("aria-pressed", prefs.surprise);
     };
     var m = document.getElementById("map-toggle");
-    if (m) m.onclick = function () {
+    if (m && !MAP_ALWAYS_ON) m.onclick = function () {
       prefs.noMap = !prefs.noMap; savePrefs();
       m.setAttribute("aria-pressed", !prefs.noMap);
     };
@@ -332,7 +341,7 @@
     // so you can't count on it).
     S.problem = null;
     var problems = sc.problems || [];
-    if (prefs.surprise && problems.length && Math.random() < 0.75) {
+    if (SURPRISE_ALLOWED && prefs.surprise && problems.length && Math.random() < 0.75) {
       S.problem = problems[Math.floor(Math.random() * problems.length)];
     }
     S.problemDone = false;
@@ -350,7 +359,7 @@
 
     // The airport map: start with the airplane where the first phase begins.
     S.sceneAt = null;
-    if (sc.map && !prefs.noMap) {
+    if (sc.map && (MAP_ALWAYS_ON || !prefs.noMap)) {
       var first = sc.phases[0] || {};
       S.sceneAt = first.at || ((first.steps || [])[0] || {}).at || null;
       Scene.start({ runway: rwy, trafficAhead: S.vars.trafficAhead, at: S.sceneAt, tail: S.plane.tail });
