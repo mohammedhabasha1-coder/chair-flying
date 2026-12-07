@@ -319,9 +319,12 @@ window.CHAIR_FLYING_DATA = {
           hint: "After a stable final comes the flare and touchdown.",
           situation: "Short final, stable, crossing the runway threshold.",
           steps: [
-            { at: "roundout", text: "Power to idle over the threshold",     // rolls on past the threshold
+            { at: "threshold", text: "Power to idle over the threshold",
               why: "Our SOP: power at idle by the time you cross the threshold.",
-              situation: "Power at idle, past the threshold and floating just above runway {runway}, speed bleeding off." },
+              situation: "Power at idle, a few feet above runway {runway}." },
+            { at: "roundout", text: "Round out a few feet above the runway",
+              why: "Change from descending to flying level just above the runway.",
+              situation: "Floating just above runway {runway}, speed bleeding off." },
             { at: "flare", text: "Hold it off, stay on centerline",
               why: "Let the speed bleed off. Our SOP: stay aligned over centerline in the flare." },
             { at: "touchdown", text: "Touch down on the main wheels",
@@ -341,12 +344,9 @@ window.CHAIR_FLYING_DATA = {
           hint: "Once you've slowed down on the runway, you exit at {exit} and clean up.",
           situation: "Slowed to taxi speed on runway {runway}.",
           steps: [
-            { at: "exit-ahead", text: "Exit at {exit} (or where Tower says)",
+            { at: "exit", text: "Exit at {exit} (or where Tower says)",      // turns off and rolls past the hold short line
               why: "Plan to turn off at {exit}: it's near midfield on both runways, so you can slow down without heavy braking, and it leads straight onto Bravo. Get off the runway there for the next plane.",
-              situation: "Slowing down on runway {runway}, {exit} just ahead." },
-            { at: "exit", text: "Expect Tower's taxi instructions during your roll-out",
-              why: "Tower may tell you where to turn off, or to contact Ground, while you're still rolling out, often when the frequency is busy. Expect it, so the call doesn't catch you by surprise, and read back anything they give you.",
-              situation: "Turning off at {exit} and crossing the hold short line, listening for Tower." },
+              situation: "Turned off at {exit} and rolling past the hold short line." },
             { at: "clear", text: "Past the hold short line: full stop",
               why: "You're not clear of the runway until the whole plane is past the hold short line.",
               situation: "Clear of runway {runway}, stopped past the hold short line." },
