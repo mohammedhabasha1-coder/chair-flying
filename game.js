@@ -7,12 +7,14 @@
   "use strict";
 
   var DATA = window.CHAIR_FLYING_DATA;
-  // The "Surprise problem" toggle is turned off for now (shown greyed out, and no problems happen).
-  // Set this to true to bring it back.
+  // The "Surprise problem" toggle is turned off for now: hidden from the briefing screen, and no
+  // problems happen. Set this to true to bring it back.
   var SURPRISE_ALLOWED = false;
-  // The airport map (the 3D view) is always on for now: its toggle is greyed out, switched on.
-  // Set this to false to let it be turned off again.
+  // The airport map (the 3D view) is always on for now: its toggle is hidden. Set this to false to
+  // let it be turned off again.
   var MAP_ALWAYS_ON = true;
+  // Show the turned-off toggles anyway, greyed out (instead of hiding them)?
+  var SHOW_LOCKED_TOGGLES = false;
   // The airport map at the top of the screen (scene.js). Does nothing if it's missing.
   var noop = function () {};
   var Scene = window.ChairFlyingScene ||
@@ -247,14 +249,14 @@
         '<details class="card diagram-card" id="diagram"><summary>Traffic pattern</summary>' +
         '<div id="diagram-body"></div></details>'
         : '') +
-      (hasProblems ?
+      (hasProblems && (SURPRISE_ALLOWED || SHOW_LOCKED_TOGGLES) ?
         '<h3>Extra challenge</h3>' +
         '<button class="toggle" id="surprise" aria-pressed="' + surpriseOn + '"' + (SURPRISE_ALLOWED ? '' : ' disabled') + '>' +
         '<span class="knob"></span><span class="txt">Surprise problem' +
         '<span class="sub">' + (SURPRISE_ALLOWED ? 'Something may go wrong during the flight, like an engine failure or a go-around.'
           : 'Turned off for now.') + '</span></span></button>'
         : '') +
-      (sc.map ?
+      (sc.map && (!MAP_ALWAYS_ON || SHOW_LOCKED_TOGGLES) ?
         '<h3>Airport map</h3>' +
         '<button class="toggle" id="map-toggle" aria-pressed="' + (MAP_ALWAYS_ON || !prefs.noMap) + '"' + (MAP_ALWAYS_ON ? ' disabled' : '') + '>' +
         '<span class="knob"></span><span class="txt">Show the airport' +
