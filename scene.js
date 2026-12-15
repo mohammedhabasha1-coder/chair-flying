@@ -77,7 +77,35 @@
     "base-key": { look: 112, down: 6, mark: "touchdown", tag: "Touchdown point",
       cue: "Touchdown point about 45\u00b0 behind the wing: turn base" }
   };
-  var PILOT_EYE = [0.9, 1.1, -0.85];      // your eyes in the left seat, about 6 in under the wing (nose +X, up +Y, right +Z)
+  var PILOT_EYE = [0.9, 1.1, -0.85];
+  // Preflight walk-around: the airplane sits parked with the engine off, and the camera walks
+  // round it to each area of the checklist. ang = where you stand, degrees round from the nose
+  // (+ = right side), dist = feet from the airplane's middle, up = eye height above the ground
+  // (kept under the wing, about 5.5 ft, so the walk never goes through it), aim = what you look
+  // at, in the airplane's own feet from its middle (forward, up, right).
+  var WALK = {
+    lights: { ang: 0, dist: 31, up: 9, aim: [-2, 2.2, 0] },   // in front and above: both wingtips and the tail
+    oil: { ang: 38, dist: 7.5, up: 5.0, aim: [5.0, 0.3, 1.1] },     // at the right of the cowling, the oil door
+    airbrakes: { ang: -120, dist: 17, up: 9.5, aim: [0.5, 3.6, -6.5] },   // up high behind the left wing
+    tank: { ang: -27, dist: 1.35, up: 4.7, aim: [-0.95, 0.6, -0.78] },   // in the cabin, looking back at the tank
+    "overview":       { ang: -140, dist: 34, up: 7,   aim: [-1, -0.5, 0] },
+    "cabin":          { ang: -70,  dist: 14, up: 5,   aim: [1.5, 0.2, 0] },
+    "cockpit":        { ang: -37,  dist: 0.5, up: 4.85, aim: [2.9, -0.5, 0] },   // climbed in, between the seats
+    "left-fuselage":  { ang: -125, dist: 15, up: 4.5, aim: [-4, 0, 0] },
+    "empennage":      { ang: -160, dist: 18.5, up: 5, aim: [-11.6, 1.4, 0] },
+    "right-fuselage": { ang: 125,  dist: 15, up: 4.5, aim: [-4, 0, 0] },
+    "right-main":     { ang: 95,   dist: 8,  up: 3,   aim: [0.6, -2.9, 2.6] },
+    "right-wing":     { ang: 55,   dist: 22, up: 4.5, aim: [1.2, 1.8, 10] },
+    "propeller":      { ang: 30,   dist: 16, up: 4.5, aim: [6.5, -0.8, 0] },
+    "engine-nose":    { ang: -30,  dist: 14, up: 3.5, aim: [4.8, -2, 0] },
+    "left-main":      { ang: -95,  dist: 8,  up: 3,   aim: [0.6, -2.9, -2.6] },
+    "left-wing":      { ang: -55,  dist: 22, up: 4.5, aim: [1.2, 1.8, -10] },
+    "left-belly":     { ang: -112, dist: 8,  up: 1.4, aim: [-1.6, -1.6, -0.6] },   // crouched: the belly's transponder fin, static port, OAT probe
+    "pitot":          { ang: 64, dist: 9.5, up: 4.2, aim: [1.1, 0.75, 11.6] },       // under the right wing
+    "straps":         { ang: 150, dist: 5.0, up: 8.6, aim: [-1.5, 0.4, 0.45] },     // the parachute cover and strap covers
+    "fuel-cap":       { ang: -152, dist: 4.1, up: 7.0, aim: [-2.05, 0.35, -0.7] },   // looking down on the filler cap and the fuel sign
+    "right-tip":      { ang: 96,   dist: 18.8, up: 3.6, aim: [0.1, 2.1, 16.25] }     // low by the right wingtip: the flaperon's end and its drain hole
+  };      // your eyes in the left seat, about 6 in under the wing (nose +X, up +Y, right +Z)
   // Each is pointed out only in the one pattern it's used for: the quarry to point the nose at
   // (heading 359) on the runway 18 left downwind, the warehouse to turn base over on runway 18 right.
   var LANDMARKS = [{ name: "Quarry", x: QUARRY.x, y: 0, z: QUARRY.z, rwy: "18", dir: "left" },
@@ -485,13 +513,61 @@
       return [x, cyF(x) + pw(s, e) * Math.max(0, s > 0 ? upF(x) : dnF(x)), pw(Math.cos(a), e) * Math.max(0, wF(x))];
     };
   }
-  // A pointed spinner from x0 forward, radius r, centered at height y.
+  // The cabin's top sweeps up into the wing: above the doors (from 70 degrees round), the skin
+  // is lifted to just inside the wing's flat underside, so there's no gap between them. In front
+  // of the wing and behind it the lift fades out, so the windshield and the roof run up into it.
+  function roofToWing(fn) {
+    function wingUnder(x, z) {
+      var c = AW.c(0), xa = clamp((AW.le(0) - x) / c, 0, 1);
+      return AW.y0 + AW.rise * Math.abs(z) - foilThick(xa) * AW.tt * c + 0.03 * c * 4 * xa * (1 - xa) * AW.camber + 0.05 - 0.09 * clamp((xa - 0.75) / 0.2, 0, 1);   // (not poking through its thin back edge)
+    }
+    return function (u, v) {
+      var p = fn(u, v), sa = Math.sin(v * Math.PI * 2), x = p[0];
+      if (sa <= 0.93) return p;
+      var le = AW.le(0), te = le - AW.c(0),
+        fade = x > le ? clamp(1 - (x - le) / 0.55, 0, 1) : x < te ? clamp(1 - (te - x) / 0.6, 0, 1) : 1;
+      if (fade <= 0) return p;
+      var ss = clamp((sa - 0.93) / (0.995 - 0.93), 0, 1);
+      ss = ss * ss * (3 - 2 * ss);
+      var lift = Math.max(0, wingUnder(x, p[2]) - p[1]) * ss * (fade * fade * (3 - 2 * fade));
+      return [x, p[1] + lift, p[2]];
+    };
+  }
+  // Where the navigation lights are: left wingtip (red), right wingtip (green), and the tail (white,
+  // a dome on top of the tailplane just behind the main screw). Each also has a white strobe.
+  function navLights() {
+    var out = [];
+    [[-1, "L", "#e0a8a8", [1, 0.12, 0.1]], [1, "R", "#a8d8b6", [0.15, 1, 0.35]]].forEach(function (q) {
+      var s = 16.85, c = AW.c(s) * tipRound(s, AW.span, AW.tip), le = AW.le(s) - AW.c(s) * 0.3 * (1 - tipRound(s, AW.span, AW.tip));
+      out.push({ k: q[1], c: [le - 0.35 * c, AW.y0 + AW.rise * s + 0.02, q[0] * 16.95], r: [0.28, 0.09, 0.14], off: q[2], on: q[3] });
+    });
+    var tp = section(AT, 0, Math.acos(0.25) / (Math.PI * 2), 1);
+    out.push({ k: "T", c: [tp[0], tp[1] + 0.01, 0], r: [0.085, 0.08, 0.085], off: "#e6eef0", on: [1, 1, 0.92] });
+    return out;
+  }
+  // A pointed spinner from x0 forward, radius r, centered at height y: a cone that bulges a
+  // little, carrying on the cowling's line to a sharp point.
+  var NOSE = { x: 6.45, y: -0.52, r: 0.54, len: 1.03 };
   function spinnerSurf(x0, len, r, y) {
     return function (u, v) {
-      var a = v * Math.PI * 2, rr = r * Math.pow(Math.max(0, 1 - Math.pow(u, 1.8)), 0.6);
+      var a = v * Math.PI * 2, rr = r * Math.pow(Math.max(0, 1 - u), 0.72);
       return [x0 + u * len, y + rr * Math.sin(a), rr * Math.cos(a)];
     };
   }
+
+  // The Alpha's body: rounded cross-sections from the tail to the nose (see bodySurf). Measured off
+  // the factory's three-view drawing in the handbook (POH 1.4; 21 ft 4 in long). The boom sits low,
+  // at the spinner's height, and the belly rises to it in one long gentle curve.
+  var ALPHA_BODY = {
+    // (the nose: the cowling narrows smoothly to the spinner's base, round on top and at the
+    // sides, so the spinner carries the line on with no step; below it a small chin: NOSE)
+    x:  [-12.55, -12.45, -11.9, -10.1, -7.7, -5.6, -4.2, -2.7, -1.3, 0.1, 1.4, 2.5, 3.6, 4.4, 5.3, 5.95, 6.45],
+    cy: [-0.1, -0.1, -0.07, -0.07, -0.08, -0.11, -0.12, -0.15, -0.2, -0.3, -0.35, -0.38, -0.45, -0.5, -0.52, -0.52, -0.52],
+    w:  [0, 0.09, 0.2, 0.33, 0.42, 0.55, 0.78, 1.21, 1.64, 1.8, 1.84, 1.8, 1.6, 1.42, 1.22, 0.98, 0.54],
+    up: [0, 0.1, 0.23, 0.29, 0.39, 0.52, 0.73, 1.13, 1.66, 1.88, 1.97, 1.98, 1.45, 1.1, 0.92, 0.72, 0.54],
+    dn: [0, 0.1, 0.23, 0.29, 0.39, 0.52, 0.7, 0.97, 1.22, 1.38, 1.49, 1.5, 1.36, 1.28, 1.2, 1.05, 0.78],
+    sq: [2, 2, 2, 2, 2, 2.05, 2.1, 2.25, 2.4, 2.6, 2.7, 2.7, 2.5, 2.4, 2.3, 2.15, 2]
+  };
 
   // The Pipistrel Alpha Trainer, built from smooth curved shapes: white with a blue stripe,
   // a rounded cabin with big tinted windows, a high wing with no struts, a thin tail boom,
@@ -499,87 +575,1234 @@
   // Nose along +X, up +Y, right wing +Z.
   function alphaModel() {
     var b = new Builder(), W = hex("#f4f6f8"), W2 = hex("#dde2e7"), D = hex("#3a3f45"), G = hex("#24323f"),
-      K = hex("#1a1a1a"), BL = hex("#1f5fae"), GS = hex("#6f8aa3");
+      K = hex("#1a1a1a"), BL = hex("#2a66cb"), GS = hex("#6f8aa3");
 
     // Body: rounded cross-sections from the tail to the nose
-    b.surf(96, 40, bodySurf({
-      x:  [-11.85, -11.75, -11.2, -9.2, -6.6, -4.2, -2.4, -0.9, 0.4, 1.8, 3.2, 4.3, 5.4, 6.35, 6.75],
-      cy: [0.88, 0.88, 0.86, 0.8, 0.7, 0.55, 0.35, 0.05, -0.15, -0.22, -0.3, -0.45, -0.62, -0.75, -0.8],
-      w:  [0, 0.08, 0.2, 0.3, 0.4, 0.6, 1.0, 1.45, 1.66, 1.74, 1.7, 1.55, 1.32, 1.05, 0.52],
-      up: [0, 0.1, 0.22, 0.32, 0.42, 0.66, 1.1, 1.55, 1.85, 1.92, 1.85, 1.45, 1.2, 0.95, 0.52],
-      dn: [0, 0.08, 0.18, 0.27, 0.34, 0.52, 0.95, 1.4, 1.7, 1.78, 1.7, 1.5, 1.3, 1.0, 0.52],
-      sq: [2, 2, 2, 2, 2, 2.1, 2.3, 2.5, 2.6, 2.7, 2.6, 2.5, 2.4, 2.2, 2]
-    }), function (p, u, v) {
-      var x = p[0], s = Math.sin(v * Math.PI * 2);
-      // Blue stripe: low on the cabin sides, rising up the middle of the boom
-      var t = clamp((x + 4) / 4, 0, 1), mid = lerp(0.0, -0.45, t), half = lerp(0.24, 0.12, t);
-      if (x > -9 && x < 6.0 && Math.abs(s - mid) < half) return BL;
-      // Windows: the windshield and the big side windows
-      var lim = -0.05 + Math.max(0, x - 3.4) * 0.6 + Math.max(0, -0.3 - x) * 1.5;
-      // (the glass is darker low down and picks up the sky higher up)
-      if (x > -0.8 && x < 4.3 && s > lim) return mix3(G, GS, clamp((p[1] + 0.1) / 1.9, 0, 1));
-      return W;
-    });
-    // Spinner (the propeller is drawn separately so it can spin)
-    b.surf(14, 20, spinnerSurf(6.7, 0.9, 0.56, -0.8), BL);
+    // The body is built white, then cut exactly along smooth lines (not square by square), so
+    // the blue stripe and the windows have clean, curved edges: see paintSkin.
+    var bodyB = new Builder();
+    bodyB.surf(160, 96, roofToWing(bodySurf(ALPHA_BODY)), W);
+    var skinParts = paintSkin(bodyB, W, BL);
+    skinParts.solid = cutIntakes(skinParts.solid);      // real openings for the cowling's air intakes
+    splitDoorways(skinParts.solid, b);
+    keepOutOfDoorways(skinParts.frame, b);
+    GLASS.body = new Builder();
+    keepOutOfDoorways(skinParts.glass, GLASS.body);
+    var notDoor = new Builder();
+    keepOutOfDoorways(skinParts.solid, notDoor);
+    GLASS.lining = lining(notDoor);
+    // Spinner: big, white and pointed, with a thin dark gap between it and the cowling (the
+    // propeller is drawn separately so it can spin)
+    disc(b, [NOSE.x - 0.008, NOSE.y, 0], [1, 0, 0], NOSE.r + 0.008, hex("#2a2d31"));   // the thin gap round its base
+    b.surf(20, 32, spinnerSurf(NOSE.x, NOSE.len, NOSE.r, NOSE.y), W);
+    // The chin: the cowling's front below the spinner, a white face with the lower air intake
+    // in it (a narrow dark oval slot)
+    (function () {
+      var N = 24, FX = NOSE.x + 0.001;
+      for (var i = 0; i < N; i++) {
+        var a0 = Math.PI + i / N * Math.PI, a1 = Math.PI + (i + 1) / N * Math.PI;
+        function ring(a) { return [FX, NOSE.y + Math.sin(a) * 0.78, Math.cos(a) * NOSE.r]; }
+        function hub(a) { return [FX, NOSE.y + Math.sin(a) * NOSE.r, Math.cos(a) * NOSE.r]; }
+        b.quad(hub(a0), ring(a0), ring(a1), hub(a1), [1, 0, 0], W);
+      }
+      var sy = NOSE.y - NOSE.r - 0.1;
+      ellipsoid(b, [FX - 0.01, sy, 0], 0.03, 0.055, 0.3, hex("#0b0c0d"));
+    })();
 
     // Wing on top of the cabin: tapered, with rounded tips and a little dihedral. The flaps are
     // separate pieces (movingSurface) so they can move; here the wing has a gap where they sit.
     fixedSurface(b, AW, 36, 12, W);
 
-    // Fin: leaning back, with a blue band near the top. It goes up from inside the boom to the stabilizer.
-    b.surf(24, 28, finSurf(0.6, 4.2, 2.6, 2.0, -8.35, -10.15, 0.12, 0),
-      function (p) { return p[1] > 3.15 && p[1] < 3.6 ? BL : W; });
+    // Fin: nearly upright at the back, its front edge leaning back, with a wide blue band near the
+    // top and a thin grey line under it. It goes up from inside the boom to the tailplane.
+    var finB = new Builder(), finR = [], FS = finSurf(FIN.y0, FIN.y1, FIN.c0, FIN.c1, FIN.l0, FIN.l1, 0.12, 0);
+    finB.surf(24, 28, FS, W);
+    [[-9, 2.02, W], [2.02, 2.09, GREY], [2.09, 2.13, W], [2.13, 3.1, BL], [3.1, 9, W]].forEach(function (q) {
+      var band = new Builder();
+      clipTris(finB, function (x, y) { return y; }, q[0], q[1], band);
+      recolor(band, q[2]); b.d = b.d.concat(band.d);
+    });
+    for (var fk = 0; fk < 28; fk++) finR.push(FS(0, fk / 28));          // close its foot, behind the boom's end
+    for (fk = 0; fk < 28; fk++) b.tri([-12.6, FIN.y0, 0], finR[fk], finR[(fk + 1) % 28], W, [0, -1, 0]);
 
     // T-tail: the horizontal stabilizer on top of the fin (the elevator moves, see movingSurface)
     fixedSurface(b, AT, 28, 8, W);
 
-    // Landing gear: spring legs out from the belly, round tires with gray hubs, nose wheel
+    // Landing gear: round tires with red hubs, nose wheel (the curved spring legs: alphaDetails)
     [1, -1].forEach(function (sd) {
-      b.rod([0.6, -1.8, sd * 1.0], [0.6, -3.15, sd * 2.75], 0.12, D);
-      b.wheel([0.6, -3.15, sd * 3.0], 0.4, 0.2, K, D);
+      b.wheel([0.6, -3.15, sd * 2.63], 0.4, 0.2, K, hex("#c8262b"));
     });
-    b.rod([5.0, -1.7, 0], [5.3, -3.2, 0.25], 0.1, D);
-    b.rod([5.0, -1.7, 0], [5.3, -3.2, -0.25], 0.1, D);
-    b.wheel([5.3, -3.2, 0], 0.38, 0.17, K, D);
+    b.wheel([5.3, -3.2, 0], 0.38, 0.17, K, hex("#c8262b"));       // (strut and fork: alphaDetails)
 
-    // Navigation lights: red on the left wingtip, green on the right, white at the tail
-    [[-1, hex("#e0262b")], [1, hex("#25b34a")]].forEach(function (L) {
-      var s = 16.85, c = AW.c(s) * tipRound(s, AW.span, AW.tip), le = AW.le(s) - AW.c(s) * 0.3 * (1 - tipRound(s, AW.span, AW.tip));
-      ellipsoid(b, [le - 0.35 * c, AW.y0 + AW.rise * s + 0.02, L[0] * 16.95], 0.28, 0.09, 0.14, L[1]);
+    // Navigation lights (off): a clear lens on each wingtip with its red or green lamp showing
+    // through, held by two screws, and a clear dome on top of the tail. Lit: NAV_LIGHTS.
+    navLights().forEach(function (L) {
+      ellipsoid(b, L.c, L.r[0], L.r[1], L.r[2], hex(L.off));
+      if (L.k !== "T") [-0.7, 0.7].forEach(function (f) {
+        ellipsoid(b, [L.c[0] + f * L.r[0] * 1.15, L.c[1], L.c[2]], 0.025, 0.025, 0.025, hex("#8d9399"));
+      });
     });
-    ellipsoid(b, [-12.38, 4.2, 0], 0.1, 0.08, 0.08, hex("#f4f4f0"));
     // The roof window: a dark tinted panel in the top of the wing, over the cabin
     function wingTop(x, s) {                    // height of the wing's top surface at x, s feet out
       var as = Math.abs(s), c = AW.c(as), xa = clamp((AW.le(as) - x) / c, 0, 1);
       return AW.y0 + AW.rise * as + foilThick(xa) * AW.tt * c + 0.03 * c * 4 * xa * (1 - xa) * AW.camber;
     }
-    var RX0 = 0.5, RX1 = 2.5, RZ = 1.25, NXr = 12, NZr = 10, glass = hex("#1c2630");
-    for (var ri = 0; ri < NXr; ri++) for (var rj = 0; rj < NZr; rj++) {
-      var xa0 = lerp(RX0, RX1, ri / NXr), xa1 = lerp(RX0, RX1, (ri + 1) / NXr),
-        za0 = lerp(-RZ, RZ, rj / NZr), za1 = lerp(-RZ, RZ, (rj + 1) / NZr),
-        mx = ((xa0 + xa1) / 2 - (RX0 + RX1) / 2) / ((RX1 - RX0) / 2), mz = ((za0 + za1) / 2) / RZ;
-      if (Math.pow(Math.abs(mx), 4) + Math.pow(Math.abs(mz), 4) > 1) continue;      // rounded corners
-      b.quad([xa0, wingTop(xa0, za0) + 0.012, za0], [xa1, wingTop(xa1, za0) + 0.012, za0],
-             [xa1, wingTop(xa1, za1) + 0.012, za1], [xa0, wingTop(xa0, za1) + 0.012, za1], [0, 1, 0], glass);
-    }
-    // Two thin whip antennas side by side behind the roof window, nearly upright and raked
-    // slightly back, thicker at the base
-    [-0.75, 0.75].forEach(function (z) {
-      var x = 0.1, y = wingTop(x, z), mid = [x - 0.22, y + 0.95, z], top = [x - 0.5, y + 2.3, z];
-      ellipsoid(b, [x, y, z], 0.14, 0.05, 0.07, D);
-      b.rod([x, y - 0.03, z], mid, 0.03, K);
-      b.rod(mid, top, 0.017, K);
-    });
-    // Pitot tubes under both wings
-    var px = AW.le(10) - 0.6, py = AW.y0 + AW.rise * 10 - 0.12;
-    [-1, 1].forEach(function (sd) {
-      b.rod([px, py, sd * 10], [px, py - 0.35, sd * 10], 0.03, D);
-      b.rod([px, py - 0.35, sd * 10], [px + 0.9, py - 0.35, sd * 10], 0.035, hex("#c8ccd0"));
-    });
-    // Exhaust pipe under the cowling
-    b.rod([5.1, -1.75, 0.35], [4.1, -2.05, 0.35], 0.07, hex("#6a5f55"));
+    // (one window, as on the real one: smooth rounded corners, a little narrower at the back, dark
+    // blue, held by small black screws all round its edge)
+    (function () {
+      var XM = 0.46, HX = 0.48, EX = 2 / 5;
+      function rim(a, k) {                       // k = 1 at its edge, 0 in the middle
+        var x = XM + k * HX * sgnPow(Math.cos(a), EX), hz = lerp(0.98, 1.22, (x - XM + HX) / (2 * HX)), z = k * hz * sgnPow(Math.sin(a), EX);
+        return [x, wingTop(x, z) + 0.006 + 0.012 * (1 - k * k), z];
+      }
+      var UP = [0, 1, 0], C0 = hex("#171f3f"), C1 = hex("#33406f");
+      function put(a, k) { var p = rim(a, k); b.v(p, UP, mix3(C0, C1, clamp((p[0] - XM + HX) / (2 * HX), 0, 1))); }
+      for (var ki = 0; ki < 12; ki++) for (var ai = 0; ai < 128; ai++) {
+        var k0 = ki / 12, k1 = (ki + 1) / 12, a0 = ai / 128 * Math.PI * 2, a1 = (ai + 1) / 128 * Math.PI * 2;
+        [[a0, k0], [a1, k1], [a0, k1], [a0, k0], [a1, k0], [a1, k1]].forEach(function (q) { put(q[0], q[1]); });
+      }
+      // the screws: evenly spaced along the edge, a little way in
+      var pts = [], L = 0, N = 26, i, n = 0;
+      for (i = 0; i <= 720; i++) pts.push(rim(i / 720 * Math.PI * 2, 0.955));
+      for (i = 1; i <= 720; i++) L += vlen(vsub(pts[i], pts[i - 1]));
+      var d = 0;
+      for (i = 1; i <= 720; i++) {
+        d += vlen(vsub(pts[i], pts[i - 1]));
+        if (d >= (n + 0.5) * L / N && n < N) { n++; disc(b, [pts[i][0], pts[i][1] + 0.005, pts[i][2]], [0, 1, 0], 0.02, hex("#07080c")); }
+      }
+    })();
+    // The two antennas behind the roof window (from the user's photos). Left: a white RAMI radio
+    // antenna (the AV-10 kind, about 20 in tall), a smooth base on a four-screw plate with a thick
+    // white rod leaning well back. Right: the ELT's, a thin whip standing steeper out of a thick black
+    // rubber foot, with a small black tip.
+    (function () {
+      var X = -0.79, Z = -1.35, WHT = hex("#f3f5f7"), H = 0.3, LEAN = 42 * Math.PI / 180, dir = [-Math.cos(LEAN), Math.sin(LEAN), 0],
+        y0 = wingTop(X, Z);
+      // its base, level by level: t = 0 at the plate, 1 at the collar the rod comes out of
+      function lev(t) {
+        var f = lerp(0.185, -0.165, t), k = lerp(-0.185, -0.232, t) + 0.05 * Math.sin(Math.PI * Math.pow(t, 0.7));   // front edge straight, back edge curved
+        return { x: X + (f + k) / 2, hl: (f - k) / 2, hw: lerp(0.036, 0.085, Math.pow(1 - t, 2.2)) };
+      }
+      function at(t, a) {
+        var L = lev(t), x = L.x + L.hl * Math.cos(a), z = Z + L.hw * Math.sin(a);
+        return [x, lerp(wingTop(x, z), y0 + H + 1.1 * (x - L.x), t), z];
+      }
+      b.surf(4, 40, function (u, v) {                                        // the plate
+        var a = v * Math.PI * 2, r = u < 0.5 ? 1.2 : u < 0.8 ? 1.16 : 0.9, x = X + 0.185 * r * Math.cos(a), z = Z + 0.095 * r * Math.sin(a);
+        return [x, wingTop(x, z) + (u < 0.25 ? -0.01 : 0.014), z];
+      }, WHT);
+      b.surf(20, 40, function (u, v) { return at(u, v * Math.PI * 2); }, WHT);
+      [40, 140, 220, 320].forEach(function (d) {
+        var a = d * Math.PI / 180, x = X + 0.2 * Math.cos(a), z = Z + 0.1 * Math.sin(a);
+        disc(b, [x, wingTop(x, z) + 0.018, z], [0, 1, 0], 0.013, hex("#9aa1a8"));
+      });
+      var c = [lev(1).x, y0 + H, Z];
+      b.surf(5, 40, function (u, v) {                                        // the base's rounded, closed top
+        var p = at(1, v * Math.PI * 2), k = [1, 0.98, 0.9, 0.75, 0.5, 0.001][Math.round(u * 5)], h = [0, 0.012, 0.02, 0.025, 0.028, 0.028][Math.round(u * 5)];
+        return addScaled([c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k, c[2] + (p[2] - c[2]) * k], dir, h);
+      }, WHT);
+      b.surf(6, 20, function (u, v) {                                        // the rod, all one thickness, rounded at its tip
+        var k = Math.round(u * 6), a = v * Math.PI * 2, r = [0.024, 0.024, 0.023, 0.022, 0.02, 0.012, 0.001][k],
+          q = addScaled(c, dir, [0, 0.1, 1, 2.08, 2.095, 2.105, 2.108][k]);
+        return [q[0] + r * Math.cos(a) * dir[1], q[1] - r * Math.cos(a) * dir[0], q[2] + r * Math.sin(a)];
+      }, WHT);
+      // "RAMI" on its left side, in thin black strokes laid on the base
+      var LET = [[[0, 0, 0, 1], [0, 1, 0.6, 1], [0.6, 1, 0.6, 0.5], [0.6, 0.5, 0, 0.5], [0.25, 0.5, 0.65, 0]],
+                 [[0, 0, 0.35, 1], [0.35, 1, 0.7, 0], [0.12, 0.35, 0.58, 0.35]],
+                 [[0, 0, 0, 1], [0, 1, 0.4, 0.4], [0.4, 0.4, 0.8, 1], [0.8, 1, 0.8, 0]], [[0, 0, 0, 1]]], lx = 0, SZ = 0.034;
+      function onBase(px, py) {                    // px along the base toward the back, py up (feet)
+        var y = y0 + 0.105 + py - 0.1 * px, x = X - 0.005 - px, t = clamp((y - y0) / H, 0, 1), L = lev(t), q;
+        for (var n = 0; n < 6; n++) { t = clamp((y - wingTop(x, Z)) / (y0 + H + 1.1 * (x - L.x) - wingTop(x, Z)), 0, 1); L = lev(t); }
+        q = clamp((x - L.x) / L.hl, -0.97, 0.97);
+        return [x, y, Z - L.hw * Math.sqrt(1 - q * q) - 0.003];
+      }
+      LET.forEach(function (G, gi) {
+        G.forEach(function (q) { b.rod(onBase(lx + q[0] * SZ, q[1] * SZ), onBase(lx + q[2] * SZ, q[3] * SZ), 0.003, hex("#15171a")); });
+        lx += [0.95, 0.98, 1.1, 0][gi] * SZ;
+      });
+    })();
+    (function () {
+      var x = -0.92, z = 0.97, LEAN = 68 * Math.PI / 180, dir = [-Math.cos(LEAN), Math.sin(LEAN), 0], o = [x, wingTop(x, z) - 0.03, z],
+        e1 = [Math.sin(LEAN), Math.cos(LEAN), 0], RUB = hex("#1f2123"),
+        S = [0, 0.03, 0.06, 0.1, 0.15, 0.2, 0.45, 0.7, 0.74, 0.765, 0.775], R = [0.068, 0.066, 0.058, 0.047, 0.04, 0.037, 0.034, 0.031, 0.029, 0.02, 0.001];
+      b.surf(10, 28, function (u, v) {                                       // the rubber part: flared foot, rounded top
+        var k = Math.round(u * 10), a = v * Math.PI * 2, c = addScaled(addScaled(o, dir, S[k]), e1, R[k] * Math.cos(a));
+        return [c[0], c[1], c[2] + R[k] * Math.sin(a)];
+      }, RUB);
+      b.rod(addScaled(o, dir, 0.76), addScaled(o, dir, 2.3), 0.0065, hex("#a4aab0"));
+      b.rod(addScaled(o, dir, 2.24), addScaled(o, dir, 2.36), 0.013, RUB);
+    })();
+    // The pitot tube, under the right wing about 10 ft out from the body (POH 7.11: the starboard
+    // wing, 3 m from the fuselage). From the user's photo: a flat white mast that leans forward out
+    // of the wing, then goes straight down; a metal elbow at its foot and the tube pointing forward.
+    (function () {
+      var Z = 11.6, X = AW.le(Z) - 0.8, xa = 0.8 / AW.c(Z), c0 = AW.c(Z), WHT = hex("#f3f5f7"), NI = hex("#a8a49b"),
+        Y = AW.y0 + AW.rise * Z - foilThick(xa) * AW.tt * c0 + 0.03 * c0 * 4 * xa * (1 - xa) * AW.camber,
+        DY = [0.04, -0.06, -0.16, -0.25, -0.29, -0.33, -0.42, -0.6, -0.77], DX = [-0.03, 0.04, 0.11, 0.17, 0.19, 0.2, 0.2, 0.2, 0.2];
+      b.surf(8, 28, function (u, v) {
+        var k = Math.round(u * 8), a = v * Math.PI * 2, c = Math.cos(a);
+        return [X + DX[k] + 0.085 * c, Y + DY[k], Z + 0.027 * Math.sin(a) * (c < 0 ? 1 + 0.35 * c : 1)];
+      }, WHT);
+      b.surf(1, 28, function (u, v) {                                        // the joint between its two pieces
+        var a = v * Math.PI * 2; return [X + 0.2 + 0.0865 * Math.cos(a), Y - 0.335 - 0.008 * u, Z + 0.0285 * Math.sin(a)];
+      }, hex("#b9bfc5"));
+      [1, -1].forEach(function (f) { [0.03, -0.035].forEach(function (d) { ellipsoid(b, [X + 0.2 + d, Y - 0.72, Z + f * 0.026], 0.011, 0.011, 0.006, hex("#8d9399")); }); });
+      var PX = [0, 0, 0.006, 0.03, 0.07, 0.12, 0.2, 0.45, 0.62, 0.64], PY = [0.03, -0.04, -0.085, -0.125, -0.145, -0.15, -0.15, -0.15, -0.15, -0.15],
+        R = [0.05, 0.05, 0.05, 0.05, 0.048, 0.045, 0.036, 0.034, 0.032, 0.027];
+      b.surf(9, 20, function (u, v) {                                        // elbow and tube
+        var k = Math.round(u * 9), p = Math.max(0, k - 1), q = Math.min(9, k + 1), t = norm3([PX[q] - PX[p], PY[q] - PY[p], 0]), a = v * Math.PI * 2;
+        return [X + 0.2 + PX[k] - t[1] * R[k] * Math.cos(a), Y - 0.77 + PY[k] + t[0] * R[k] * Math.cos(a), Z + R[k] * Math.sin(a)];
+      }, NI);
+      disc(b, [X + 0.843, Y - 0.92, Z], [1, 0, 0], 0.027, NI); disc(b, [X + 0.846, Y - 0.92, Z], [1, 0, 0], 0.017, K);   // its opening
+    })();
+    alphaDetails(b, wingTop);
     return b;
+  }
+
+  // The doors: each opens upward, window and all, on hinges along its top edge (just under the
+  // wing), until it clicks onto a holding pin under the wing. To unlock, the chrome handle low on
+  // the window turns from flat to vertical. sd = 1 right, -1 left. Returns the door and handle
+  // meshes (built closed), the hinge line H and the handle's pivot HH, the open angle's sign,
+  // and where its window's hole ends up, for the holding pin (alphaDetails).
+  // How far round the body a point is: its "sin" up the side (-1 bottom, 0 the side, 1 top),
+  // the same measure bodySurf and bodyRaw use.
+  function bodySn(x, y) {
+    bodyRaw(x, 0);
+    var F = BODY_F, e = 2 / F.sq(x), dy = y - F.cy(x), h = dy > 0 ? F.up(x) : F.dn(x);
+    return (dy < 0 ? -1 : 1) * Math.pow(Math.min(1, Math.abs(dy) / h), 1 / e);
+  }
+  // Inside the windows (> 0): the windshield and the big side windows, above a line that curves
+  // up at the front to meet the cowling and steeply up at the back.
+  function smin(a, c, k) { return (a + c - Math.sqrt((a - c) * (a - c) + k * k)) / 2; }   // a min with a rounded corner
+  function windowF(x, y, z) {
+    if (x < -1.2 || x > 4.8) return -1;
+    var sn = bodySn(x, y), f;
+    // White frames down the sides, as on the real one: the front pillar between the windshield
+    // and the door window (half on the body, half on the door), and the door window's own frame
+    // at its back. Glass only on the windshield side of the pillar or inside the door's frame.
+    bodyRaw(x, 0);
+    var cs = (z < 0 ? -1 : 1) * Math.pow(Math.min(1, Math.abs(z) / BODY_F.w(x)), BODY_F.sq(x) / 2),
+      deg = Math.atan2(sn, Math.abs(cs)) * 180 / Math.PI;
+    // Above the doors the body is white right up to the wing (only the windshield, in front of
+    // the pillar, runs up into the wing's leading edge), and the door window stops a little
+    // below the door's top, leaving a white strip along it.
+    if (deg < -48) return -1;
+    var D = doorX(clamp(deg, DOOR_LOW, 66)),
+      xp = lerp(D[1] + 0.3, 2.05, clamp((deg - 66) / 14, 0, 1)),
+      wind = smin(smin((x - xp) * 0.7, sn - 0.1 - Math.max(0, x - 3.2) * 0.66, 0.06), (4.2 - x) * 0.7, 0.04),
+      door = smin(smin(smin((x - D[0] - 0.16) * 0.7, (D[1] - 0.13 - x) * 0.7, 0.05), (deg - DOOR_LOW - 6) * 0.014, 0.1),
+                  (60 - deg) * 0.012, 0.05);
+    f = Math.max(wind, door);
+    return f;
+  }
+  // The paint on the sides, as on the real Alpha Trainers (seen from the side, x forward and y up):
+  // a blue line along the cowling, and behind the door two bands sweeping up from the belly, the
+  // back one running on into a long point down the boom. > 0 inside. stripeF is the blue, greyF the
+  // thin grey shadow under it.
+  function inShape(x, y, Q) {                // inside a flat-sided shape, corners given clockwise
+    var f = 9;
+    for (var i = 0; i < Q.length; i++) {
+      var a = Q[i], c = Q[(i + 1) % Q.length], dx = c[0] - a[0], dy = c[1] - a[1];
+      f = Math.min(f, ((x - a[0]) * -dy + (y - a[1]) * dx) / -Math.sqrt(dx * dx + dy * dy));
+    }
+    return f;
+  }
+  var SWOOSH = [
+    [[-5.9, 0.16], [-2.2, 0.42], [-1.55, 0.22], [-1.75, -0.2], [-2.5, -0.06]],    // the long point down the boom
+    [[-2.3, 0.2], [-1.6, 0.26], [0.5, -1.42], [0.02, -1.42], [-1.9, -0.18]],      // the back band
+    [[-1.32, 0.24], [-0.5, 0.24], [0.86, -1.24], [0.74, -1.42]]                   // the front band, by the door
+  ];
+  function stripeF(x, y) {
+    if (x > 3.3) return Math.min((x - 3.38) * 0.7, (6.2 - x) * 0.7, lerp(0.13, 0.04, (x - 3.3) / 2.9) - Math.abs(y + lerp(0.5, 0.56, (x - 3.3) / 2.9)));
+    if (x < -6 || x > 1) return -1;
+    return Math.max(inShape(x, y, SWOOSH[0]), inShape(x, y, SWOOSH[1]), inShape(x, y, SWOOSH[2]));
+  }
+  function greyF(x, y) {
+    if (x > 3.3) return stripeF(x, y) > 0 ? -1 : Math.min((x - 3.38) * 0.7, (6.0 - x) * 0.7,
+      0.022 - Math.abs(y + lerp(0.5, 0.56, (x - 3.3) / 2.9) + lerp(0.13, 0.04, (x - 3.3) / 2.9) + 0.05));
+    if (x < -6 || x > 1) return -1;
+    return Math.max(inShape(x, y + 0.13, SWOOSH[0]), inShape(x + 0.14, y + 0.13, SWOOSH[1]));
+  }
+  // Cut a mesh's triangles exactly along fn = lo and fn = hi (fn of a point), keeping the part
+  // between, into dst. Every vertex value (normal, colour) is blended along the cut.
+  // The cowling's air openings, cut right through the skin (cutIntakes) with dark walls going
+  // in (intakeWalls). Each is a rounded shape x feet along the body and d degrees round it
+  // (see bodySkin), ax and ad its half sizes, p how square it is (2 = an oval), depth how far
+  // in its walls go (deeper at the front: fd).
+  var INTAKES = [
+    { x: 4.62, d: 270, ax: 0.19, ad: 40, p: 3, depth: 0.24, fd: -0.4 }     // the cooling air outlet under the cowling
+  ];
+  function sgnPow(c, e) { return (c < 0 ? -1 : 1) * Math.pow(Math.abs(c), e); }
+  // How far round the body (degrees, as bodySkin) a point near the skin is.
+  function skinDeg(x, y, z) {
+    bodyRaw(x, 0);
+    var F = BODY_F, e = 2 / F.sq(x), dy = y - F.cy(x), h = dy > 0 ? F.up(x) : F.dn(x),
+      sn = (dy < 0 ? -1 : 1) * Math.pow(Math.min(1, Math.abs(dy) / h), 1 / e),
+      cs = (z < 0 ? -1 : 1) * Math.pow(Math.min(1, Math.abs(z) / F.w(x)), 1 / e);
+    return (Math.atan2(sn, cs) * 180 / Math.PI + 360) % 360;
+  }
+  // Inside an opening (> 0) or not (< 0).
+  function intakeF(x, y, z) {
+    if (x < 4.2) return -9;
+    var deg = skinDeg(x, y, z), best = -9;
+    INTAKES.forEach(function (I) {
+      var dd = ((deg - I.d) % 360 + 540) % 360 - 180;
+      best = Math.max(best, 1 - Math.pow(Math.abs((x - I.x) / I.ax), I.p) - Math.pow(Math.abs(dd / I.ad), I.p));
+    });
+    return best;
+  }
+  // Split each triangle near an opening into four, twice, so the cut follows its edge closely.
+  function subdivide(src, near, levels) {
+    var d = src.d, N = 11, out = new Builder();
+    function mid(a, c) {
+      var m = a.map(function (v, k) { return (v + c[k]) / 2; }), L = Math.sqrt(m[3] * m[3] + m[4] * m[4] + m[5] * m[5]) || 1;
+      m[3] /= L; m[4] /= L; m[5] /= L;
+      return m;
+    }
+    function put(t) { t.forEach(function (v) { for (var k = 0; k < N; k++) out.d.push(v[k]); }); }
+    function split(t, lev) {
+      if (!lev) { put(t); return; }
+      var ab = mid(t[0], t[1]), bc = mid(t[1], t[2]), ca = mid(t[2], t[0]);
+      [[t[0], ab, ca], [ab, t[1], bc], [ca, bc, t[2]], [ab, bc, ca]].forEach(function (q) { split(q, lev - 1); });
+    }
+    for (var i = 0; i < d.length; i += 3 * N) {
+      var t = [d.slice(i, i + N), d.slice(i + N, i + 2 * N), d.slice(i + 2 * N, i + 3 * N)];
+      split(t, t.some(function (v) { return near(v); }) ? levels || 3 : 0);
+    }
+    return out;
+  }
+  function cutIntakes(src) {
+    var fine = subdivide(src, function (v) { return intakeF(v[0], v[1], v[2]) > -2.5; }), out = new Builder();
+    clipTris(fine, intakeF, -1e9, 0, out);
+    return out;
+  }
+  // The walls and floor of each opening: from the cut edge straight in, then across.
+  function intakeWalls(b) {
+    var RIM = hex("#c9cfd5"), W1 = hex("#2a2e33"), W2 = hex("#111315"), FL = hex("#060708");
+    INTAKES.forEach(function (I) {
+      function edge(t) { return [I.x + I.ax * sgnPow(Math.cos(t), 2 / I.p), I.d + I.ad * sgnPow(Math.sin(t), 2 / I.p)]; }
+      function deep(t) { return I.depth * (1 + I.fd * Math.cos(t)); }
+      b.surf(14, 48, function (u, v) {
+        var t = v * Math.PI * 2, e = edge(t), D = deep(t);
+        if (u <= 0.6) return bodySkin(e[0], e[1], -D * u / 0.6).p;
+        var k = 1 - (u - 0.6) / 0.4, c = [I.x + (e[0] - I.x) * k, I.d + (e[1] - I.d) * k];
+        return bodySkin(c[0], c[1], -D).p;
+      }, function (p, u) { return u < 0.15 ? W1 : u <= 0.6 ? W2 : FL; });
+      // a thin rounded lip round the edge
+      b.surf(48, 6, function (u, v) {
+        var t = u * Math.PI * 2, e = edge(t), q = v * Math.PI * 2, rr = 1 + 0.04 * Math.cos(q);
+        var c = [I.x + (e[0] - I.x) * rr, I.d + (e[1] - I.d) * rr];
+        return bodySkin(c[0], c[1], 0.012 * Math.sin(q)).p;
+      }, RIM);
+    });
+  }
+  function clipTris(src, fn, lo, hi, dst) {
+    var d = src.d, N = 11;
+    function cut(poly, keep) {
+      var out = [];
+      for (var i = 0; i < poly.length; i++) {
+        var a = poly[i], c = poly[(i + 1) % poly.length], ka = keep(a.f), kc = keep(c.f);
+        if (ka) out.push(a);
+        if (ka !== kc) {
+          var t = (a.lim - a.f) / (c.f - a.f);
+          if (!isFinite(t)) t = 0;
+          var v = [];
+          for (var k = 0; k < N; k++) v.push(a.v[k] + (c.v[k] - a.v[k]) * t);
+          out.push({ v: v, f: a.f + (c.f - a.f) * t });
+        }
+      }
+      return out;
+    }
+    for (var i = 0; i < d.length; i += 3 * N) {
+      var poly = [];
+      for (var j = 0; j < 3; j++) {
+        var v = d.slice(i + j * N, i + (j + 1) * N);
+        poly.push({ v: v, f: fn(v[0], v[1], v[2]) });
+      }
+      if (lo > -1e8) { poly.forEach(function (q) { q.lim = lo; }); poly = cut(poly, function (f) { return f >= lo; }); }
+      if (poly.length && hi < 1e8) { poly.forEach(function (q) { q.lim = hi; }); poly = cut(poly, function (f) { return f < hi; }); }
+      for (j = 1; j + 1 < poly.length; j++) [poly[0], poly[j], poly[j + 1]].forEach(function (q) { for (var k = 0; k < N; k++) dst.d.push(q.v[k]); });
+    }
+  }
+  function recolor(bld, fn) {
+    for (var i = 0; i < bld.d.length; i += 11) {
+      var c = typeof fn === "function" ? fn(bld.d[i], bld.d[i + 1], bld.d[i + 2]) : fn;
+      bld.d[i + 6] = c[0]; bld.d[i + 7] = c[1]; bld.d[i + 8] = c[2];
+    }
+  }
+  // Paint a white skin (the body or a door): the blue stripe, a thin dark seal round the windows,
+  // and the windows themselves (returned apart as `glass`, drawn see-through).
+  var WIN_SEAL = 0.035, GREY = hex("#7f858c");
+  function paintSkin(src, W, BL) {
+    var wf = function (x, y, z) { return windowF(x, y, z); }, sf = function (x, y) { return stripeF(x, y); },
+      outside = new Builder(), solid = new Builder(), frame = new Builder(), glass = new Builder(), blue = new Builder();
+    clipTris(src, wf, -1e9, 0, outside);
+    clipTris(src, wf, 0, WIN_SEAL, frame);
+    clipTris(src, wf, WIN_SEAL, 1e9, glass);
+    // (smaller triangles along the stripes' edges, so their thin gaps and points come out clean)
+    outside = subdivide(outside, function (v) { return Math.abs(stripeF(v[0], v[1])) < 0.14 && Math.abs(v[2]) > 0.2; }, 2);
+    clipTris(outside, sf, -1e9, 0, solid);
+    clipTris(outside, sf, 0, 1e9, blue);
+    recolor(blue, BL);
+    var plain = solid, grey = new Builder();
+    solid = new Builder();
+    clipTris(plain, greyF, -1e9, 0, solid);
+    clipTris(plain, greyF, 0, 1e9, grey);
+    recolor(grey, GREY);
+    solid.d = solid.d.concat(blue.d, grey.d);
+    recolor(frame, hex("#1e2226"));
+    // Tinted glass: darker low down, picking up the sky higher up
+    recolor(glass, function (x, y) { return mix3(hex("#33414b"), hex("#8ea4b4"), clamp((y + 0.1) / 1.9, 0, 1)); });
+    return { solid: solid, frame: frame, glass: glass };
+  }
+  function keepOutOfDoorways(src, dst) { clipTris(src, doorF, -1e9, 0, dst); }
+  var GLASS = {};
+  // The cabin's inside lining: a copy of a skin a little way in, plain grey, facing inward
+  // (so you don't see the outside paint from in there, or through an open door). Cabin only.
+  function lining(src) {
+    var out = new Builder(), d = src.d, WL = hex("#c3c7cb"), FL = hex("#3a3d41");
+    for (var i = 0; i < d.length; i += 11) {
+      if (i % 33 === 0 && (Math.min(d[i], d[i + 11], d[i + 22]) < -2.4 || Math.max(d[i], d[i + 11], d[i + 22]) > 4.9)) { i += 22; continue; }
+      var C = mix3(FL, WL, clamp((d[i + 1] + 1.45) / 0.3, 0, 1));             // dark floor, light grey walls,
+      C = mix3(C, hex("#1d2023"), clamp((d[i] - 3.15) / 0.15, 0, 1) * clamp((d[i + 1] + 0.2) / 0.2, 0, 1));   // dark round the dashboard, under the windshield
+      out.d.push(d[i] - d[i + 3] * 0.05, d[i + 1] - d[i + 4] * 0.05, d[i + 2] - d[i + 5] * 0.05,
+                 -d[i + 3], -d[i + 4], -d[i + 5], C[0], C[1], C[2], 0, 0);
+    }
+    return out;
+  }
+  // Trim a mesh to what's inside the body's skin (the cabin is drawn from outside too now, seen
+  // through the glass, so nothing of it may poke out).
+  function insideBody(src) {
+    bodyRaw(0, 0);
+    var F = BODY_F, X = ALPHA_BODY.x, out = new Builder();
+    clipTris(src, function (x, y, z) {
+      if (x <= X[0] || x >= X[X.length - 1]) return -1;
+      var dy = y - F.cy(x), h = dy > 0 ? F.up(x) : F.dn(x), q = F.sq(x);
+      return 1 - Math.pow(Math.abs(dy) / h, q) - Math.pow(Math.abs(z) / F.w(x), q);
+    }, 0.04, 1e9, out);
+    return out;
+  }
+  var DOOR_OPEN = 96;          // degrees the door could swing up (it stops at the wing: doorParts)
+  var DOOR_LEVELS = 6;         // steps between the closed door's shape and the flatter open one
+  // The door is just the window in a narrow frame, not a piece of the fuselage: its bottom edge is
+  // DOOR_LOW degrees round, its top edge (the hinges) is up under the wing, and doorX(deg) gives its
+  // back and front edges. As on the real one it reaches well down the side, its back edge leans
+  // forward toward the bottom and its front edge bulges forward low down.
+  var DOOR_LOW = -25;
+  function doorX(deg) {
+    var t = (deg - DOOR_LOW) / (66 - DOOR_LOW), q = (t - 0.3) / (t < 0.3 ? 0.3 : 0.7);
+    return [lerp(0.62, -0.36, t), 3.1 - (t < 0.3 ? 0.35 : 0.62) * q * q];
+  }
+  // The body's skin inside each door opening is kept apart (DOORWAY.L and .R), so it can be left
+  // out while that door is open and you see into the cabin. The rest goes into dst.
+  var DOORWAY = {};
+  // The skin is cut exactly along the door's edge (so an open doorway has a clean edge).
+  function splitDoorways(src, dst) {
+    var L = new Builder(), R = new Builder(), cut = new Builder(), d, N = 33;
+    var edge = new Builder();
+    clipTris(src, doorF, -1e9, -0.015, dst);
+    clipTris(src, doorF, -0.015, 0, edge);
+    recolor(edge, hex("#3a3f45"));                  // the thin dark gap round the door
+    dst.d = dst.d.concat(edge.d);
+    clipTris(src, doorF, 0, 1e9, cut);
+    d = cut.d;
+    for (var i = 0; i < d.length; i += N) {
+      var out = d[i + 2] + d[i + 13] + d[i + 24] > 0 ? R : L;
+      for (var k = 0; k < N; k++) out.d.push(d[i + k]);
+    }
+    DOORWAY.L = L; DOORWAY.R = R;
+  }
+  // How far inside a door opening a point of the skin is (feet; below 0 is outside it).
+  function doorF(x, y, z) {
+    if (x < -0.8 || x > 3.6) return -1;
+    bodyRaw(x, 0);
+    var F = BODY_F, e = 2 / F.sq(x), dy = y - F.cy(x), h = dy > 0 ? F.up(x) : F.dn(x),
+      sn = (dy < 0 ? -1 : 1) * Math.pow(Math.min(1, Math.abs(dy) / h), 1 / e),
+      cs = Math.pow(Math.min(1, Math.abs(z) / F.w(x)), 1 / e),
+      deg = Math.atan2(sn, cs) * 180 / Math.PI;
+    if (deg < -70 || deg > 88) return -1;
+    var xx = doorX(clamp(deg, DOOR_LOW, 66));
+    return smin(smin(x - xx[0], xx[1] - x, 0.02), smin((deg - DOOR_LOW) * 0.03, (66 - deg) * 0.03, 0.02), 0.12);   // (rounded corners)
+  }
+  function doorParts(sd) {
+    var NU = 52, NV = 36, d = function (deg) { return sd > 0 ? deg : 180 - deg; };
+    var W = hex("#f4f6f8"), G = hex("#24323f"), GS = hex("#6f8aa3"), BL = hex("#2a66cb"), MET = hex("#d5d9de"), K = hex("#1a1a1a");
+    function xy(t, q) {         // t: back (0) to front (1), q: bottom (0) to top (1) -> [x, deg]
+      var deg = lerp(DOOR_LOW - 1, 67, q), xx = doorX(deg);
+      return [lerp(xx[0] - 0.03, xx[1] + 0.03, t), deg];
+    }
+    var b = new Builder(), gridB = new Builder(), P = [];
+    for (var i = 0; i <= NU; i++) {
+      P.push([]);
+      for (var j = 0; j <= NV; j++) { var q = xy(i / NU, j / NV); P[i].push({ s: bodySkin(q[0], d(q[1]), 0.006), x: q[0], deg: q[1] }); }
+    }
+    for (i = 0; i < NU; i++) for (j = 0; j < NV; j++) {
+      var A = P[i][j], B2 = P[i + 1][j], C = P[i + 1][j + 1], E = P[i][j + 1];
+      gridB.quad(A.s.p, B2.s.p, C.s.p, E.s.p, A.s.n, W);
+    }
+    var cutB = new Builder(), rimB = new Builder(), linB = new Builder();
+    clipTris(gridB, doorF, 0, 1e9, cutB);                              // the door's own outline
+    var painted = paintSkin(cutB, W, BL);
+    clipTris(painted.solid, doorF, 0, 0.02, rimB);
+    recolor(rimB, hex("#3a3f45"));                                     // its dark rubber edge
+    clipTris(painted.solid, doorF, 0.02, 1e9, b);
+    b.d = b.d.concat(rimB.d, painted.frame.d);
+    // The round air vent set into the window: a thin frame round the hole, an inner ring that
+    // turns, and a bar across it with a hub in the middle (the glass shows through)
+    var vb = bodySkin(2.3, d(30), 0.012), vn = vb.n, VF = hex("#dfe4e8"), VD = hex("#8d959c"),
+      vup = norm3(vsub(bodySkin(2.3, d(36), 0.012).p, vb.p)), vside = norm3(cross3(vn, vup));
+    function ring(c, R, r, col) {
+      b.surf(24, 6, function (u, v) {
+        var a = u * Math.PI * 2, q = v * Math.PI * 2, m = R + r * Math.cos(q);
+        return addScaled(addScaled(addScaled(c, vup, Math.cos(a) * m), vside, Math.sin(a) * m), vn, r * Math.sin(q));
+      }, col);
+    }
+    ring(vb.p, 0.16, 0.02, VF);                                        // frame
+    ring(addScaled(vb.p, vn, 0.01), 0.1, 0.012, VD);                    // inner ring
+    b.rod(addScaled(addScaled(vb.p, vn, 0.025), vup, -0.12), addScaled(addScaled(vb.p, vn, 0.025), vup, 0.12), 0.016, VF);   // the bar
+    disc(b, addScaled(vb.p, vn, 0.035), vn, 0.04, VF);                  // hub
+    disc(b, addScaled(vb.p, vn, 0.038), vn, 0.018, VD);
+    // Hinges along the top edge
+    var top0 = bodySkin(doorX(70)[0], d(70), 0.006).p, top1 = bodySkin(doorX(62)[1], d(62), 0.006).p;
+    [0.2, 0.8].forEach(function (f) { var h = vlerp(top0, top1, f); b.box(h[0], h[1], h[2], 0.25, 0.06, 0.06, hex("#3a3f45")); });
+    // The handle: a chrome lever on a round base, built flat (locked), turning about the
+    // window's outward direction at its pivot
+    var hp = bodySkin(1.35, d(DOOR_LOW + 3.6), 0.03), hb = new Builder(), along = [1, 0, 0];
+    disc(hb, hp.p, hp.n, 0.09, MET);
+    hb.rod(addScaled(hp.p, along, -0.06), addScaled(addScaled(hp.p, along, 0.32), hp.n, 0.02), 0.035, MET);
+    ellipsoid(hb, addScaled(addScaled(hp.p, along, 0.34), hp.n, 0.025), 0.05, 0.04, 0.04, MET);
+    ellipsoid(hb, addScaled(hp.p, hp.n, 0.01), 0.04, 0.04, 0.04, K);
+    var H = { p: top0, axis: norm3(vsub(top1, top0)) };
+    if (H.axis[0] < 0) H.axis = [-H.axis[0], -H.axis[1], -H.axis[2]];
+    // Which way is "up and out": try both and keep the one that lifts the door's bottom outward.
+    // The little hole in the window, low down toward the front, with a metal ring round it: the open door clicks onto its pin there.
+    var gd = painted.glass.d, low = 1e9, hole = null, near = 1e9, gi, PX = 1.95;
+    for (gi = 0; gi < gd.length; gi += 11) if (Math.abs(gd[gi] - PX) < 0.12) low = Math.min(low, gd[gi + 1]);
+    for (gi = 0; gi < gd.length; gi += 11) {
+      var gq = Math.abs(gd[gi] - PX) + Math.abs(gd[gi + 1] - low - 0.16);
+      if (gq < near) { near = gq; hole = { p: [gd[gi], gd[gi + 1], gd[gi + 2]], n: [gd[gi + 3], gd[gi + 4], gd[gi + 5]] }; }
+    }
+    if (hole.n[2] * sd < 0) hole.n = [-hole.n[0], -hole.n[1], -hole.n[2]];
+    (function () {
+      var e1 = norm3(cross3(hole.n, [0, 1, 0])), e2 = cross3(hole.n, e1);
+      b.surf(20, 8, function (u, v) {
+        var a = u * Math.PI * 2, q = v * Math.PI * 2, m = 0.036 + 0.012 * Math.cos(q);
+        return addScaled(addScaled(addScaled(hole.p, e1, m * Math.cos(a)), e2, m * Math.sin(a)), hole.n, 0.012 * Math.sin(q));
+      }, MET);
+    })();
+    var bot = P[NU >> 1][0].s.p, sign = 1, best = -1e9;
+    [1, -1].forEach(function (sg) {
+      var m = hingeTurn(H, sg * 60), q = [m[0] * bot[0] + m[4] * bot[1] + m[8] * bot[2] + m[12], m[1] * bot[0] + m[5] * bot[1] + m[9] * bot[2] + m[13],
+        m[2] * bot[0] + m[6] * bot[1] + m[10] * bot[2] + m[14]];
+      var score = q[1] + sd * q[2];
+      if (score > best) { best = score; sign = sg; }
+    });
+    // The real door is only gently curved: as it swings open it eases flatter (the closed door
+    // keeps the body's shape so it fits its opening). flatten(src, k) pulls the door's bulge in
+    // toward the flat plane through its hinge line and bottom edge, by k of FLAT.
+    var FLAT = 0.98, PN = norm3(cross3(vsub(top1, top0), vsub(bot, top0)));
+    function flatten(src, k) {
+      var o = new Builder(), d = src.d.slice();
+      for (var vi = 0; vi < d.length; vi += 11) {
+        var dd = (d[vi] - top0[0]) * PN[0] + (d[vi + 1] - top0[1]) * PN[1] + (d[vi + 2] - top0[2]) * PN[2], f = k * FLAT * dd;
+        d[vi] -= f * PN[0]; d[vi + 1] -= f * PN[1]; d[vi + 2] -= f * PN[2];
+      }
+      o.d = d; return o;
+    }
+    // How far it opens: up until it meets the underside of the wing (where it clips on), no
+    // further. (Only what's well away from the hinges counts: right by them it tucks up into the
+    // wing root.)
+    var open = 30, vs = [], all = flatten(b, 1).d.concat(flatten(painted.glass, 1).d);
+    for (var vj = 0; vj < all.length; vj += 11) {
+      var rv = vsub([all[vj], all[vj + 1], all[vj + 2]], H.p), cr = cross3(rv, H.axis);
+      if (Math.hypot(cr[0], cr[1], cr[2]) > 0.7) vs.push(all[vj], all[vj + 1], all[vj + 2]);
+    }
+    function wingUnderAt(x, z) {
+      var as = Math.abs(z), c = AW.c(as), xa = (AW.le(as) - x) / c;
+      if (xa < -0.05 || xa > 1) return 1e9;
+      xa = Math.max(0, xa);
+      return AW.y0 + AW.rise * as - foilThick(xa) * AW.tt * c + 0.03 * c * 4 * xa * (1 - xa) * AW.camber;
+    }
+    for (var ang = 30; ang <= DOOR_OPEN; ang++) {
+      var mt = hingeTurn(H, sign * ang), hit = false;
+      for (var vi = 0; vi < vs.length && !hit; vi += 3) {
+        var X0 = vs[vi], Y0 = vs[vi + 1], Z0 = vs[vi + 2],
+          X1 = mt[0] * X0 + mt[4] * Y0 + mt[8] * Z0 + mt[12], Y1 = mt[1] * X0 + mt[5] * Y0 + mt[9] * Z0 + mt[13],
+          Z1 = mt[2] * X0 + mt[6] * Y0 + mt[10] * Z0 + mt[14];
+        if (Y1 > wingUnderAt(X1, Z1) - 0.03) hit = true;
+      }
+      if (hit) break;
+      open = ang;
+    }
+    clipTris(gridB, doorF, -0.03, 1e9, linB);          // (its lining a touch bigger, so no light shows round it)
+    var lin0 = lining(paintSkin(linB, W, BL).solid), levels = [];
+    for (var lv = 0; lv < DOOR_LEVELS; lv++) {
+      var kk = lv / (DOOR_LEVELS - 1);
+      levels.push({ b: flatten(b, kk), hb: flatten(hb, kk), g: flatten(painted.glass, kk), lin: flatten(lin0, kk) });
+    }
+    var hd = FLAT * ((hole.p[0] - top0[0]) * PN[0] + (hole.p[1] - top0[1]) * PN[1] + (hole.p[2] - top0[2]) * PN[2]);
+    bot = addScaled(hole.p, PN, -hd);                  // (where the hole is once the door is open)
+    var mo = hingeTurn(H, sign * open), pin = [mo[0] * bot[0] + mo[4] * bot[1] + mo[8] * bot[2] + mo[12],
+      mo[1] * bot[0] + mo[5] * bot[1] + mo[9] * bot[2] + mo[13], mo[2] * bot[0] + mo[6] * bot[1] + mo[10] * bot[2] + mo[14]];
+    return { b: b, hb: hb, g: painted.glass, lin: lin0, levels: levels, H: H, HH: { p: hp.p, axis: hp.n }, sign: sign, pin: pin, open: open };
+  }
+  function vlerp(a, c, t) { return [lerp(a[0], c[0], t), lerp(a[1], c[1], t), lerp(a[2], c[2], t)]; }
+  function disc(b, p, n, r, col) {
+    var e1 = norm3(cross3(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), e2 = cross3(n, e1);
+    for (var k = 0; k < 16; k++) {
+      var a0 = k / 16 * Math.PI * 2, a1 = (k + 1) / 16 * Math.PI * 2;
+      b.tri(p, addScaled(addScaled(p, e1, Math.cos(a0) * r), e2, Math.sin(a0) * r), addScaled(addScaled(p, e1, Math.cos(a1) * r), e2, Math.sin(a1) * r), col, n);
+    }
+  }
+
+  // A point on the Alpha's skin: x along the body (feet, nose +), deg round it (0 = right side,
+  // 90 = top, 180 = left side, 270 = bottom), `out` feet outside it (0.012 if not given),
+  // with the outward direction there: { p, n }.
+  var BODY_F = null;
+  function bodyRaw(x, deg) {
+    if (!BODY_F) {
+      BODY_F = {};
+      ["cy", "w", "up", "dn", "sq"].forEach(function (k) { BODY_F[k] = smoothCurve(ALPHA_BODY.x, ALPHA_BODY[k]); });
+    }
+    var F = BODY_F, a = deg * Math.PI / 180, e = 2 / F.sq(x), sn = Math.sin(a), cs = Math.cos(a);
+    function pw(c) { return (c < 0 ? -1 : 1) * Math.pow(Math.abs(c), e); }
+    return [x, F.cy(x) + pw(sn) * (sn > 0 ? F.up(x) : F.dn(x)), pw(cs) * F.w(x)];
+  }
+  function cross3(a, c) { return [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]]; }
+  function addScaled(a, d, k) { return [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k]; }
+  function bodySkin(x, deg, out) {
+    var p = bodyRaw(x, deg), ta = vsub(bodyRaw(x, deg + 0.5), bodyRaw(x, deg - 0.5)), tx = vsub(bodyRaw(x + 0.02, deg), bodyRaw(x - 0.02, deg)),
+      n = norm3(cross3(ta, tx)), o = [0, p[1] - BODY_F.cy(x), p[2]];
+    if (n[0] * o[0] + n[1] * o[1] + n[2] * o[2] < 0) n = [-n[0], -n[1], -n[2]];
+    return { p: addScaled(p, n, out === undefined ? 0.012 : out), n: n };
+  }
+
+  // The small parts you look at on the walk-around: panel lines and doors, caps, vents and
+  // breathers, antennas, hinges, seals, brakes, lights, tiedown rings. Most sit on the skin,
+  // placed with skin(x, deg): x along the body (feet, nose +), deg round it (0 = right side,
+  // 90 = top, 180 = left side, 270 = bottom). Where things are is from the school's checklist
+  // and photos of the type, not measured on our airplanes.
+  var BRAKE = {}, BRAKE_UP = 0.4, OIL = null, OIL_OPEN = 110, LAND = null, ROOF_TOP = null;      // the airbrakes: built with the details, moved as one
+  function alphaDetails(b, wingTop) {
+    var D = hex("#3a3f45"), K = hex("#1a1a1a"), SEAM = hex("#9aa3ad"), MET = hex("#b9bec4"), RUB = hex("#2b2f33"),
+      RED = hex("#d22a2a"), W2 = hex("#dde2e7"), BRASS = hex("#b08a3e"), LENS = hex("#eef3f7");
+    var skin = bodySkin, cross = cross3, add = addScaled;
+    // A thin strip along the skin through [x, deg] points (panel lines, seals).
+    function skinLine(pts, wid, col) {
+      var P = [], i, k;
+      for (i = 0; i < pts.length - 1; i++) for (k = 0; k < 6; k++) {
+        P.push(skin(lerp(pts[i][0], pts[i + 1][0], k / 6), lerp(pts[i][1], pts[i + 1][1], k / 6)));
+      }
+      P.push(skin(pts[pts.length - 1][0], pts[pts.length - 1][1]));
+      for (i = 0; i < P.length - 1; i++) {
+        var A = P[i], C = P[i + 1], t = norm3(vsub(C.p, A.p)), sa = norm3(cross(A.n, t)), sc = norm3(cross(C.n, t)), h = wid / 2;
+        b.quad(add(A.p, sa, -h), add(A.p, sa, h), add(C.p, sc, h), add(C.p, sc, -h), A.n, col);
+      }
+    }
+    function skinRect(x0, x1, d0, d1, wid, col) { skinLine([[x0, d0], [x1, d0], [x1, d1], [x0, d1], [x0, d0]], wid, col); }
+    // A panel laid on the skin (a cover, a sticker, an opening).
+    function skinPatch(x0, x1, d0, d1, col, out) {
+      var N = 6;
+      for (var i = 0; i < N; i++) for (var j = 0; j < N; j++) {
+        var xa = lerp(x0, x1, i / N), xb = lerp(x0, x1, (i + 1) / N), da = lerp(d0, d1, j / N), db = lerp(d0, d1, (j + 1) / N),
+          q = [skin(xa, da, out || 0.008), skin(xb, da, out || 0.008), skin(xb, db, out || 0.008), skin(xa, db, out || 0.008)];
+        [0, 1, 2, 0, 2, 3].forEach(function (k) { b.v(q[k].p, q[k].n, col); });
+      }
+    }
+    // A flat round disc at p facing n (caps, lenses, holes).
+    function disc(p, n, r, col) {
+      var e1 = norm3(cross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), e2 = cross(n, e1);
+      for (var k = 0; k < 16; k++) {
+        var a0 = k / 16 * Math.PI * 2, a1 = (k + 1) / 16 * Math.PI * 2;
+        b.tri(p, add(add(p, e1, Math.cos(a0) * r), e2, Math.sin(a0) * r), add(add(p, e1, Math.cos(a1) * r), e2, Math.sin(a1) * r), col, n);
+      }
+    }
+    function skinDisc(x, deg, r, col, out) { var S = skin(x, deg, out || 0.014); disc(S.p, S.n, r, col); return S; }
+    // A ring (tiedown rings): around the X axis (axis "x") or the Z axis (axis "z").
+    function torus(c, R, r, axis, col) {
+      b.surf(16, 8, function (u, v) {
+        var a = u * Math.PI * 2, q = v * Math.PI * 2, m = R + r * Math.cos(q);
+        return axis === "x" ? [c[0] + r * Math.sin(q), c[1] + m * Math.cos(a), c[2] + m * Math.sin(a)]
+                            : [c[0] + m * Math.cos(a), c[1] + m * Math.sin(a), c[2] + r * Math.sin(q)];
+      }, col);
+    }
+    function mirror(deg) { return 180 - deg; }
+    // A real opening in the skin: a raised lip (rimCol) round a dark hole, with dark walls
+    // going down to a black floor. The oval is ax feet along the body and ad degrees round it.
+    // scoop (-1 to 1) raises the lip at the front (1) or the back (-1) and lowers it on the
+    // other side, for air going in or out; 0 = the same all round.
+    function hole(xc, dc, ax, ad, h, rimCol, scoop) {
+      var S = [1.45, 1.22, 1.08, 1.0, 0.96, 0.9, 0.5, 0], O = [0, 0.55, 1, 0.8, 0.3, 0, 0, 0],      // (the floor sits on the skin; the lip makes the depth)
+        WALL = hex("#24282c"), FLOOR = hex("#0a0b0c");
+      b.surf(S.length - 1, 24, function (u, v) {
+        var i = Math.round(u * (S.length - 1)), t = v * Math.PI * 2, c = Math.cos(t),
+          k = scoop ? lerp(0.12, 1, Math.pow((1 + scoop * c) / 2, 0.8)) : 1;
+        return skin(xc + S[i] * ax * c, dc + S[i] * ad * Math.sin(t), 0.004 + O[i] * h * k).p;
+      }, function (p, u) { return u < 0.4 ? rimCol : u < 0.75 ? WALL : FLOOR; });
+    }
+    // An open pipe from p0 to p1: outer tube, a rim at the end and a dark inside.
+    function pipe(p0, p1, r, col, rimCol) {
+      var d = norm3(vsub(p1, p0)), e1 = norm3(cross(d, Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), e2 = cross(d, e1),
+        L = vlen(vsub(p1, p0));
+      function at(x, rr, a) { return add(add(add(p0, d, x), e1, Math.cos(a) * rr), e2, Math.sin(a) * rr); }
+      var X = [0, L - 0.03, L, L, L - 0.02, L - 0.15, L - 0.15], R = [r, r, r * 0.97, r * 0.8, r * 0.78, r * 0.78, 0];
+      b.surf(X.length - 1, 16, function (u, v) {
+        var i = Math.round(u * (X.length - 1));
+        return at(X[i], R[i], v * Math.PI * 2);
+      }, function (p, u) { return u < 0.3 ? col : u < 0.55 ? rimCol : hex("#0b0b0c"); });
+    }
+
+    // Wing to fuselage seals: dark rubber where the wing sits on the cabin
+    [72, 108].forEach(function (deg) { skinLine([[-1.0, deg], [0.3, deg], [1.2, deg], [2.05, deg]], 0.05, SEAM); });
+
+    /* --- On top, behind the roof window (from the user's photos): the two parachute strap covers,
+       long smooth white ridges from beside the window in to the boom, the GPS antenna between
+       them (the red warning stickers behind: roofStickers) --- */
+    // A smooth fairing fills the corner behind the wing: from its back edge down onto the body, and
+    // rounded off forward under the wing. fairY: the body's top at x, z with that fairing on it.
+    var TE = AW.le(0) - AW.c(0), FA = 0.6, FB = 1.05;                        // how far it goes forward and back
+    function fairW(x) { return x > TE ? lerp(1.45, 1.2, clamp((x - TE) / FA, 0, 1)) : lerp(1.45, 0.55, Math.pow(clamp((TE - x) / FB, 0, 1), 0.7)); }
+    function ease(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+    function fairY(x, z) {
+      var lo = 10, hi = 90;
+      for (var n = 0; n < 24; n++) { var m = (lo + hi) / 2; if (bodyRaw(x, m)[2] > Math.abs(z)) lo = m; else hi = m; }
+      var y = roofToWing(function () { return bodyRaw(x, lo); })(0, lo / 360)[1], w = Math.abs(z) / fairW(x), e = wingTop(TE + 0.001, z),
+        q = x > TE ? 0.6 : lerp(0.6, 0.3, ease((TE - x - 0.2) / (FB - 0.2))),              // how wide its flat middle is
+        g = x > TE ? wingTop(x, z) - 0.05 * clamp((x - TE) / 0.1, 0, 1) : e + (e - wingTop(TE + 0.2, z)) / 0.2 * (TE - x) * 0.6;
+      return y + Math.max(0, g - y) * (1 - ease(x > TE ? (x - TE) / FA : (TE - x) / FB)) * (1 - ease((w - q) / (1 - q)));
+    }
+    // The height of the airplane's top at x, z: the wing's, or the body's behind it.
+    function topY(x, z) { return x > TE ? Math.max(fairY(x, z), wingTop(x, z)) : fairY(x, z); }
+    // A smooth sheet of points lying on top of something (its light always from above).
+    function sheet(nu, nv, fn, col) {
+      var P = [], N = [], i, j;
+      for (i = 0; i <= nu; i++) { P.push([]); for (j = 0; j <= nv; j++) P[i].push(fn(i / nu, j / nv)); }
+      for (i = 0; i <= nu; i++) {
+        N.push([]);
+        for (j = 0; j <= nv; j++) {
+          var n = cross(vsub(P[Math.min(nu, i + 1)][j], P[Math.max(0, i - 1)][j]), vsub(P[i][Math.min(nv, j + 1)], P[i][Math.max(0, j - 1)]));
+          n = vlen(n) < 1e-9 ? [0, 1, 0] : norm3(n);
+          N[i].push(n[1] < 0 ? [-n[0], -n[1], -n[2]] : n);
+        }
+      }
+      for (i = 0; i < nu; i++) for (j = 0; j < nv; j++) {
+        [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]].forEach(function (q) { b.v(P[q[0]][q[1]], N[q[0]][q[1]], col); });
+      }
+    }
+    sheet(48, 56, function (u, v) {
+      var x = lerp(TE + FA, TE - FB, u), w = v * 2 - 1, z = w * fairW(x);
+      return [x, fairY(x, z) + 0.003 + 0.007 * Math.min(1, 6 * (1 - Math.abs(w)), 6 * (1 - u)), z];
+    }, hex("#f4f6f8"));
+    // (one smooth skin across the wing's back edge in the middle, so no step shows there)
+    sheet(16, 24, function (u, v) {
+      var x = lerp(TE + 0.4, TE - 0.3, u), z = lerp(-0.84, 0.84, v);
+      return [x, topY(x, z) + 0.004 + 0.009 * Math.min(1, 5 * u, 5 * (1 - u), 5 * v, 5 * (1 - v)), z];
+    }, hex("#f4f6f8"));
+    // Where they run was measured from two of the user's photos (the camera worked out from the
+    // window's corners, the GPS antenna and the RAMI base; the two photos agree to half an inch).
+    // From beside the window each runs in and back, about 35 degrees to the middle line, well clear
+    // of the RAMI antenna. The left one goes on past the GPS antenna, bends across the middle right
+    // behind it and fades out; the right one stops sooner. I, O: inner and outer edge, [x, feet out].
+    [{ sd: -1, h: 0.1, fade: 0.2,
+       I: [[0.3, 1.27], [-0.1, 1.06], [-0.45, 0.85], [-0.8, 0.6], [-1.05, 0.42], [-1.23, 0.24], [-1.33, 0.06], [-1.36, 0], [-1.385, -0.06], [-1.42, -0.16], [-1.45, -0.22]],
+       O: [[0.3, 1.46], [-0.07, 1.4], [-0.4, 1.19], [-0.8, 0.9], [-1.1, 0.66], [-1.4, 0.42], [-1.66, 0.21], [-1.715, 0.165], [-1.72, 0.1], [-1.7, -0.06], [-1.68, -0.17]] },
+     { sd: 1, h: 0.08, fade: 0.12,
+       I: [[0.3, 1.27], [-0.1, 1.06], [-0.45, 0.85], [-0.8, 0.6], [-1.05, 0.42], [-1.2, 0.345], [-1.3, 0.345], [-1.43, 0.37]],
+       O: [[0.3, 1.45], [-0.07, 1.38], [-0.4, 1.16], [-0.8, 0.9], [-1.05, 0.74], [-1.22, 0.64], [-1.33, 0.59], [-1.43, 0.53]] }].forEach(function (Q) {
+      var T = Q.I.map(function (p, k) { return k / (Q.I.length - 1); }), NS = 80, raw = [], smo = [], k, m;
+      function crv(A, n) { return smoothCurve(T, A.map(function (p) { return p[n]; })); }
+      var ix = crv(Q.I, 0), iz = crv(Q.I, 1), ox = crv(Q.O, 0), oz = crv(Q.O, 1);
+      for (k = 0; k <= NS; k++) { m = k / NS; raw.push(topY((ix(m) + ox(m)) / 2, (iz(m) + oz(m)) / 2 * Q.sd)); }
+      for (k = 0; k <= NS; k++) {                 // it runs straight over any small dip under it
+        var t = 0, c = 0;
+        for (m = -12; m <= 12; m++) if (k + m >= 0 && k + m <= NS) { t += raw[k + m]; c++; }
+        smo.push(Math.max(0, t / c - raw[k]) * clamp(Math.min(k, NS - k) / 10, 0, 1));
+      }
+      function at(u, w, up) {                     // u along it (0 = front), w across (-1 = inner, 1 = outer edge)
+        var r = (w + 1) / 2, x = lerp(ix(u), ox(u), r), z = lerp(iz(u), oz(u), r), f = u * NS, k0 = Math.min(NS - 1, Math.floor(f)),
+          h = Q.h * ease(u / 0.22) * ease((1 - u) / Q.fade);
+        return [x, topY(x, z) + 0.013 + up + (h + lerp(smo[k0], smo[k0 + 1], f - k0)) * Math.pow(Math.max(0, 1 - w * w), 0.8), Q.sd * z];
+      }
+      sheet(140, 24, function (u, v) { return at(u, v * 2 - 1, 0); }, hex("#f4f6f8"));
+      // its fine seam: the left one's along the outer edge and round the corner, the right one's along the inner edge
+      sheet(160, 1, function (u, v) { return at(lerp(0.1, 1, u), (Q.sd < 0 ? 1 : -1) * (1 + 0.09 * v), 0.006); }, hex("#8f979f"));
+    });
+    ROOF_TOP = topY;                                                          // (the stickers lie on it: roofStickers)
+    // The GPS antenna: a white teardrop, round at the front, on a thin tan gasket, with its four
+    // screw holes and the small oval mark on top.
+    (function () {
+      var GX = -0.925, HL = 0.235, HW = 0.135, WHT = hex("#f6f7f9"), y0 = (topY(GX + 0.2, 0) + topY(GX - 0.2, 0)) / 2 + 0.016, tilt = (topY(GX + 0.2, 0) - topY(GX - 0.2, 0)) / 0.4;
+      function ring(a, r, up) {
+        var c = Math.cos(a), x = HL * r * sgnPow(c, 0.9), z = HW * r * sgnPow(Math.sin(a), 0.85) * (c > 0 ? 1 : lerp(1, 0.45, Math.pow(-c, 1.6)));
+        return [GX + x, y0 + tilt * x + up, z];
+      }
+      b.surf(3, 64, function (u, v) { return ring(v * Math.PI * 2, 1.02, [-0.03, -0.01, 0.01, 0.022][Math.round(u * 3)]); }, hex("#b39a62"));
+      var R = [1, 1, 0.99, 0.965, 0.92, 0.85, 0.75, 0.6, 0.4, 0.2, 0.001], U = [0.02, 0.035, 0.05, 0.063, 0.073, 0.081, 0.087, 0.091, 0.093, 0.094, 0.094];
+      b.surf(10, 64, function (u, v) { var k = Math.round(u * 10); return ring(v * Math.PI * 2, R[k], U[k]); }, WHT);
+      function top(x, z, up) { return [GX + x, y0 + tilt * x + up, z]; }
+      [[0.12, 0.062], [0.12, -0.062], [-0.11, 0.045], [-0.11, -0.045]].forEach(function (q) {
+        disc(top(q[0], q[1], 0.0925), [0, 1, 0], 0.0135, hex("#c3c8cd")); disc(top(q[0], q[1], 0.094), [0, 1, 0], 0.007, hex("#7d8389"));
+      });
+      var INK = hex("#2a2d31"), i, M = 28;
+      for (i = 0; i < M; i++) {
+        var a0 = i / M * Math.PI * 2, a1 = (i + 1) / M * Math.PI * 2;
+        b.rod(top(0.055 * Math.cos(a0), 0.032 * Math.sin(a0), 0.094), top(0.055 * Math.cos(a1), 0.032 * Math.sin(a1), 0.094), 0.0016, INK);
+      }
+      // "GPS", read from the left side of the airplane
+      [[[1, 0.8, 0.8, 1], [0.8, 1, 0.2, 1], [0.2, 1, 0, 0.8], [0, 0.8, 0, 0.2], [0, 0.2, 0.2, 0], [0.2, 0, 1, 0], [1, 0, 1, 0.5], [1, 0.5, 0.55, 0.5]],
+       [[0, 0, 0, 1], [0, 1, 1, 1], [1, 1, 1, 0.5], [1, 0.5, 0, 0.5]],
+       [[1, 1, 0, 1], [0, 1, 0, 0.5], [0, 0.5, 1, 0.5], [1, 0.5, 1, 0], [1, 0, 0, 0]]].forEach(function (G, gi) {
+        G.forEach(function (q) {
+          function pt(x, y) { return top(0.034 - gi * 0.025 - x * 0.018, y * 0.026 - 0.013, 0.095); }
+          b.rod(pt(q[0], q[1]), pt(q[2], q[3]), 0.0017, INK);
+        });
+      });
+    })();
+    /* --- Left fuselage: fuel filler cap (the tank is behind the seats) --- */
+    // (a raised black screw cap with a ribbed grip, on a flat black ring: from the user's photo)
+    (function () {
+      var S = onRoof(-2.24, -0.54, 0), CAP = hex("#1d1f22"), e1 = norm3(cross(S.n, [0, 1, 0])), e2 = cross(S.n, e1),
+        R = [0.185, 0.185, 0.175, 0.128, 0.122, 0.112, 0.085, 0.08, 0], O = [-0.02, 0.015, 0.024, 0.026, 0.1, 0.12, 0.125, 0.112, 0.112];
+      b.surf(8, 72, function (u, v) {
+        var k = Math.round(u * 8), a = v * Math.PI * 2, rib = k === 3 || k === 4 ? (Math.round(v * 72) % 6 < 3 ? 1 : 0.91) : 1;
+        return add(add(add(S.p, S.n, O[k]), e1, R[k] * rib * Math.cos(a)), e2, R[k] * rib * Math.sin(a));
+      }, CAP);
+      b.rod(add(add(S.p, S.n, 0.122), e1, -0.075), add(add(S.p, S.n, 0.122), e1, 0.075), 0.016, hex("#2c2f33"));   // the grip across it
+    })();
+
+    /* --- Right fuselage: the parachute (BPRS) cover, a warning sticker (strap covers: on top, above) --- */
+    skinPatch(-2.9, -1.36, 28, 50, W2);
+    skinRect(-2.9, -1.36, 28, 50, 0.03, RED);
+    skinPatch(-2.6, -2.25, 37, 46, RED, 0.01);
+    // Fuel system breather: a short pipe out of the belly, behind the cabin
+    var fb = skin(-1.3, 300, 0);
+    b.rod(fb.p, add(fb.p, [0.1, -1, 0], 0.3), 0.025, MET);
+
+    /* --- Main gear: each leg is one flat metal spring bar (wide fore and aft, thin). Its top
+       end lies flat against the underside of the belly, running out from near the middle, and
+       is held there by two bolts straight up through it into the body. Past the bolts it bends
+       away from the belly in a smooth curve, then down and out to the inside of the wheel. --- */
+    var GW = hex("#eef1f4"), NUT = hex("#c9ced3"), THR = hex("#7d8389"), GX = 0.6, GT = 0.035;
+    // The underside of the body at GX, z feet out from the middle (its height there).
+    function bellyY(z) {
+      bodyRaw(GX, 0);
+      var F = BODY_F, q = F.sq(GX), r = Math.min(0.999, Math.pow(Math.abs(z) / F.w(GX), q));
+      return F.cy(GX) - F.dn(GX) * Math.pow(1 - r, 1 / q);
+    }
+    function bez(P, t) {
+      var s = 1 - t;
+      return [0, 1, 2].map(function (k) { return s * s * s * P[0][k] + 3 * s * s * t * P[1][k] + 3 * s * t * t * P[2][k] + t * t * t * P[3][k]; });
+    }
+    // The bar's centre line for one side: a point for u from 0 (its inner end, under the belly)
+    // to 1 (its foot, below the axle), spaced evenly along it. FLAT_U = where the flat part ends.
+    var GEAR_PATH = {}, FLAT_U = 0;
+    function gearPath(sd) {
+      if (GEAR_PATH[sd]) return GEAR_PATH[sd];
+      var pts = [], z0 = 0.3, z1 = 0.95, i;
+      for (i = 0; i <= 16; i++) { var z = lerp(z0, z1, i / 16); pts.push([GX, bellyY(z) - GT - 0.004, sd * z]); }
+      var A = pts[pts.length - 1], tg = norm3(vsub(A, pts[pts.length - 2])),
+        CP = [A, add(A, tg, 0.45), [GX, -2.45, sd * 2.27], [GX, -3.3, sd * 2.27]];
+      for (i = 1; i <= 60; i++) pts.push(bez(CP, i / 60));
+      var L = [0];
+      for (i = 1; i < pts.length; i++) L.push(L[i - 1] + vlen(vsub(pts[i], pts[i - 1])));
+      var tot = L[L.length - 1];
+      FLAT_U = L[16] / tot;
+      return (GEAR_PATH[sd] = function (u) {
+        var d = clamp(u, 0, 1) * tot, k = 1;
+        while (k < L.length - 1 && L[k] < d) k++;
+        var f = (d - L[k - 1]) / (L[k] - L[k - 1] || 1);
+        return vlerp(pts[k - 1], pts[k], f);
+      });
+    }
+    [1, -1].forEach(function (sd) {
+      var path = gearPath(sd);
+      // The bar: a rounded flat section along the path, its wide side fore and aft
+      b.surf(70, 20, function (u, v) {
+        var c = path(u), tg = norm3(vsub(path(Math.min(1, u + 0.005)), path(Math.max(0, u - 0.005)))),
+          nn = norm3(cross3([1, 0, 0], tg)), a = v * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a),
+          wid = u < FLAT_U ? 0.17 : lerp(0.17, 0.13, (u - FLAT_U) / (1 - FLAT_U)),
+          ex = (ca < 0 ? -1 : 1) * Math.pow(Math.abs(ca), 0.4), ey = (sa < 0 ? -1 : 1) * Math.pow(Math.abs(sa), 0.4),
+          end = u > 0.96 ? Math.sqrt(Math.max(0, 1 - Math.pow((u - 0.96) / 0.04, 2))) : 1,     // rounded foot below the axle
+          beg = u < 0.03 ? Math.sqrt(Math.max(0, 1 - Math.pow((0.03 - u) / 0.03, 2))) : 1;     // and a rounded inner end
+        return [c[0] + ex * wid * Math.max(end * beg, 0.3), c[1], c[2]].map(function (q, k) { return q + nn[k] * ey * GT; });
+      }, GW);
+      // The two bolts up through the flat part, one in front of the other across the bar:
+      // under it, a washer, a hex nut and the bolt's end
+      [-0.085, 0.085].forEach(function (dx) {
+        var z = 0.62, X = GX + dx, y = bellyY(z) - 2 * GT - 0.006, p = [X, y, sd * z], dn = [0, -1, 0];
+        disc(p, dn, 0.052, NUT);
+        b.surf(4, 6, function (u, v) {
+          var a = v * Math.PI * 2 + Math.PI / 6;
+          return [X + 0.04 * Math.cos(a), y - 0.04 * u, sd * z + 0.04 * Math.sin(a)];
+        }, NUT);
+        disc([X, y - 0.04, sd * z], dn, 0.04, NUT);
+        b.rod([X, y - 0.035, sd * z], [X, y - 0.065, sd * z], 0.02, THR);
+      });
+    });
+
+    /* --- Belly: the transponder antenna (a white swept blade on an oval base with four screws),
+       tiedown under the tail --- */
+    // A flat part in the airplane's middle plane: outline Q ([x, y] round the edge), T thick.
+    function flatPart(Q, T, col) {
+      [T, -T].forEach(function (z) {
+        var m = [0, 0];
+        Q.forEach(function (q) { m[0] += q[0] / Q.length; m[1] += q[1] / Q.length; });
+        for (var i = 0; i < Q.length; i++) {
+          var a = [m[0], m[1], z], c = [Q[i][0], Q[i][1], z], d = [Q[(i + 1) % Q.length][0], Q[(i + 1) % Q.length][1], z], n = [0, 0, z > 0 ? 1 : -1];
+          if (z > 0) { b.v(a, n, col); b.v(c, n, col); b.v(d, n, col); } else { b.v(a, n, col); b.v(d, n, col); b.v(c, n, col); }
+        }
+      });
+      for (var i = 0; i < Q.length; i++) {
+        var p0 = Q[i], p1 = Q[(i + 1) % Q.length], e = norm3([p0[1] - p1[1], p1[0] - p0[0], 0]);
+        b.quad([p0[0], p0[1], -T], [p1[0], p1[1], -T], [p1[0], p1[1], T], [p0[0], p0[1], T], e, col);
+      }
+    }
+    // (from the user's photo: the same white as the belly and growing smoothly out of it, with no
+    // separate base. Its front edge sweeps back to a narrow foot, its back edge is hollowed, and a
+    // thin black rod carries on from the foot, down and back)
+    (function () {
+      var X0 = -1.93, WHT = hex("#f4f6f8"), TK = [0, 0.06, 0.18, 0.35, 0.5, 0.7, 1],
+        front = smoothCurve(TK, [0.05, -0.02, -0.1, -0.18, -0.245, -0.325, -0.43]),
+        back = smoothCurve(TK, [-0.56, -0.48, -0.415, -0.395, -0.4, -0.425, -0.49]),
+        TIP = skin(X0 - 0.2, 270, 0).p[1] - 0.4;
+      function at(t, v) {
+        var a = v * Math.PI * 2, f = front(t), k = back(t), x = X0 + (f + k) / 2 + (f - k) / 2 * Math.cos(a),
+          th = 0.02 + 0.09 * Math.pow(1 - t, 9);
+        return [x, lerp(skin(x, 270, 0).p[1] + 0.012, TIP, t), th * Math.sin(a) * Math.sqrt(Math.abs(Math.sin(a)))];
+      }
+      b.surf(26, 32, function (u, v) { return at(u, v); }, WHT);
+      var foot = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (k) { return at(1, k / 12); }), m = [0, 0, 0];
+      foot.forEach(function (p) { for (var k = 0; k < 3; k++) m[k] += p[k] / 12; });
+      foot.forEach(function (p, k) { b.tri(m, p, foot[(k + 1) % 12], WHT, [0, -1, 0]); });
+      ellipsoid(b, m, 0.03, 0.02, 0.02, K);
+      b.surf(16, 8, function (u, v) {                                  // the rod, bending gently back
+        var q = v * Math.PI * 2, c = add(add(m, [-1, 0, 0], 0.95 * u), [0, -1, 0], 0.62 * u - 0.24 * u * u), r = 0.012 - 0.004 * u;
+        return [c[0] + r * 0.6 * Math.cos(q), c[1] + r * Math.cos(q), c[2] + r * Math.sin(q)];
+      }, K);
+    })();
+    // The static ports: a red sticker with a white ring round the small hole, low on each side
+    [235, 305].forEach(function (dg) {
+      var S = skinDisc(-2.35, dg, 0.085, RED, 0.012);
+      disc(add(S.p, S.n, 0.002), S.n, 0.05, hex("#f6f6f2"));
+      disc(add(S.p, S.n, 0.004), S.n, 0.032, RED);
+      disc(add(S.p, S.n, 0.006), S.n, 0.012, hex("#0b0c0d"));
+    });
+    // The outside air temperature probe: a short metal stem out of a black grommet, on the left
+    // side under the wing's trailing edge, beside the flaperon
+    var oat = skin(-0.95, 132, 0.01);
+    disc(oat.p, oat.n, 0.055, K);
+    b.rod(add(oat.p, oat.n, 0.005), add(oat.p, oat.n, 0.045), 0.045, K);
+    b.rod(add(oat.p, oat.n, 0.04), add(add(oat.p, oat.n, 0.28), [0, -1, 0], 0.1), 0.017, MET);
+    var tb = skin(-10.9, 270, 0).p;
+    b.rod(tb, add(tb, [0, -1, 0], 0.12), 0.03, MET);
+    torus(add(tb, [0, -1, 0], 0.2), 0.09, 0.022, "z", MET);
+    // Tail bumper plate: a small square of metal under the boom, behind the tiedown. The tail rests on it
+    // when you push the tail down to check the tailplane's attach screw.
+    var bp = skin(-11.95, 270, 0).p;
+    b.box(bp[0], bp[1] - 0.02, 0, 0.42, 0.07, 0.36, hex("#e3e6e9"));             // its base on the boom
+    // and the plate hanging down: swept back, its front edge raked and its corners cut, not a
+    // plain rectangle (side view, x back from bp, y down)
+    (function () {
+      var PC = hex("#e3e6e9"), T = 0.035, Q = [[0.3, 0], [0.24, -0.06], [0.06, -0.4], [-0.02, -0.45], [-0.3, -0.45], [-0.34, -0.41], [-0.3, 0]];
+      var P = Q.map(function (q) { return [bp[0] + q[0], bp[1] - 0.03 + q[1]]; });
+      [T, -T].forEach(function (z) {                                   // the two faces (fans)
+        for (var i = 1; i + 1 < P.length; i++) {
+          var a = [P[0][0], P[0][1], z], c = [P[i][0], P[i][1], z], d = [P[i + 1][0], P[i + 1][1], z], n = [0, 0, z > 0 ? 1 : -1];
+          if (z > 0) { b.v(a, n, PC); b.v(c, n, PC); b.v(d, n, PC); } else { b.v(a, n, PC); b.v(d, n, PC); b.v(c, n, PC); }
+        }
+      });
+      for (var i = 0; i < P.length; i++) {                               // its edges
+        var p0 = P[i], p1 = P[(i + 1) % P.length], e = norm3([p0[1] - p1[1], p1[0] - p0[0], 0]);
+        b.quad([p0[0], p0[1], -T], [p1[0], p1[1], -T], [p1[0], p1[1], T], [p0[0], p0[1], T], e, PC);
+      }
+      [T + 0.002, -T - 0.002].forEach(function (z) {                     // a small hole near its foot
+        disc([bp[0] - 0.12, bp[1] - 0.36, z], [0, 0, z > 0 ? 1 : -1], 0.025, hex("#2a2d31"));
+      });
+    })();
+
+    /* --- Cowling: seams and fasteners, oil and coolant door, inlets and outlets --- */
+    var ring = [];
+    for (var dg = -90; dg <= 270; dg += 15) ring.push([4.35, dg]);
+    skinLine(ring, 0.03, SEAM);                                               // cowling to firewall
+    skinLine([[4.35, 0], [6.1, 0]], 0.025, SEAM);                             // upper and lower halves
+    skinLine([[4.35, 180], [6.1, 180]], 0.025, SEAM);
+    [4.6, 5.05, 5.5, 5.95].forEach(function (x) {                               // quarter-turn fasteners
+      skinDisc(x, 7, 0.035, D); skinDisc(x, 173, 0.035, D);
+    });
+    [-60, 0, 60, 120, 180, 240].forEach(function (deg) { if (intakeF.apply(null, skin(4.48, deg, 0).p) < -0.3) skinDisc(4.48, deg, 0.035, D); });
+    // A round access hatch high on the left of the cowling (the right one is the oil door: OIL)
+    [162].forEach(function (dg) {
+      var hc = [];                                                          // round access hatch
+      for (var hk = 0; hk <= 24; hk++) { var ht = hk / 24 * Math.PI * 2; hc.push([5.0 + 0.2 * Math.cos(ht), dg + 22 * (dg < 90 ? 1 : -1) + 9.5 * Math.sin(ht)]); }
+      skinLine(hc, 0.018, SEAM);
+    });
+    // The oil door, high on the right of the cowling at the front: a round flap hinged along its top edge
+    // with a little push-button knob; behind it, a dark hole with the oil tank's yellow
+    // dipstick handle in it. The flap and the dipstick move (OIL).
+    var OX = 5.0, OD = 40, ORD = 9.5, OR_ = 0.2, ON = skin(OX, OD, 0).n;
+    var oHole = [];
+    for (var oh = 0; oh <= 24; oh++) { var ot = oh / 24 * Math.PI * 2; oHole.push([OX + OR_ * Math.cos(ot), OD + ORD * Math.sin(ot)]); }
+    skinLine(oHole, 0.018, SEAM);
+    var hb0 = skin(OX, OD, 0.003);
+    disc(hb0.p, hb0.n, 0.19, hex("#0c0d0e"));                                   // the hole behind the flap
+    var flap = new Builder(), OW = hex("#f4f6f8");
+    flap.surf(8, 24, function (u, v) {
+      var a = v * Math.PI * 2;
+      return skin(OX + u * OR_ * 0.97 * Math.cos(a), OD + u * ORD * 0.97 * Math.sin(a), 0.016).p;
+    }, OW);
+    flap.surf(8, 24, function (u, v) {                                              // its inside, grey
+      var a = -v * Math.PI * 2;
+      return skin(OX + u * OR_ * 0.97 * Math.cos(a), OD + u * ORD * 0.97 * Math.sin(a), 0.006).p;
+    }, hex("#8d9399"));
+    var kn = skin(OX + 0.12, OD - 4, 0.016);                                         // the push knob
+    disc(kn.p, kn.n, 0.03, hex("#1a1a1a")); var kn2 = skin(OX + 0.12, OD - 4, 0.028); disc(kn2.p, kn2.n, 0.02, hex("#3a3d41"));
+    var stick = new Builder(), YEL = hex("#f0b81e"), sc = skin(OX, OD, -0.04).p, sn_ = skin(OX, OD, 0).n,
+      sx = norm3(vsub(skin(OX + 0.1, OD, 0).p, skin(OX - 0.1, OD, 0).p));
+    stick.rod(addScaled(sc, sx, -0.08), addScaled(sc, sx, 0.08), 0.022, YEL);       // the T-handle
+    stick.rod(sc, addScaled(sc, sn_, -0.8), 0.012, hex("#c9cdd2"));                   // the stick, down into the tank
+    stick.rod(addScaled(sc, sn_, -0.66), addScaled(sc, sn_, -0.72), 0.016, hex("#3a3d41"));  // the min-max marks
+    stick.rod(addScaled(sc, sn_, -0.72), addScaled(sc, sn_, -0.8), 0.014, hex("#6b5a2a"));  // oil on its tip
+    OIL = { flap: flap, stick: stick, n: sn_,
+            H: { p: skin(OX, OD + ORD, 0.016).p, axis: norm3(vsub(skin(OX + 0.2, OD + ORD, 0).p, skin(OX - 0.2, OD + ORD, 0).p)) } };
+    // Air inlets either side of the spinner, and the big wide one in the chin under it: each
+    // a real opening with a rounded lip
+    var CW = hex("#eef1f4");
+    // (all real openings cut in the skin, with dark walls going in: INTAKES, intakeWalls) and
+    // behind them, under the cowling in front of the nose leg, the wide cooling air outlet
+    intakeWalls(b);
+    // A smooth raised hood on the cowling, from X0 back to X1 at the front, D degrees round
+    // (DS either side), rising to H at the front, where it opens forward over a dark mouth.
+    function hood(X0, X1, D, DS, H, MB) {     // MB: how far back the mouth slopes (so it shows from the side)
+      var NX = 16, NS = 16, SC = hex("#f4f6f8"), MOUTH = hex("#08090a");
+      function hgt(t, s) { return 0.004 + H * Math.pow(t, 0.6) * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(s), 3)), 0.6); }
+      function at(t, s, extra) { return skin(lerp(X0, X1, t), D + DS * s, hgt(t, s) + (extra || 0)).p; }
+      for (var i = 0; i < NX; i++) for (var j = 0; j < NS; j++) {
+        var t0 = i / NX, t1 = (i + 1) / NX, s0 = -1 + 2 * j / NS, s1 = -1 + 2 * (j + 1) / NS;
+        b.quad(at(t0, s0), at(t1, s0), at(t1, s1), at(t0, s1), skin(lerp(X0, X1, (t0 + t1) / 2), D + DS * (s0 + s1) / 2, 0).n, SC);
+      }
+      // the rounded lip over the mouth, and the dark mouth under it
+      for (j = 0; j < NS; j++) {
+        s0 = -1 + 2 * j / NS; s1 = -1 + 2 * (j + 1) / NS;
+        b.quad(at(1, s0), at(1, s1), skin(X1 - (MB || 0), D + DS * s1, 0.004).p, skin(X1 - (MB || 0), D + DS * s0, 0.004).p, [1, 0, 0], MOUTH);
+        b.rod(at(1, s0, -0.012), at(1, s1, -0.012), 0.014, SC);
+      }
+    }
+    hood(5.05, 5.85, 90, 12, 0.17);        // the radiator scoop on top
+    hood(5.75, 6.42, 335, 24, 0.2, 0);        // the air inlet low on the airplane's right side only (your left as you face the engine), right behind the spinner
+    // A row of small vent holes in the chin
+    [5.45, 5.6, 5.75, 5.9].forEach(function (x) { hole(x, 258, 0.025, 2.2, 0.01, CW); });
+    // Exhaust: a dark pipe out of the bottom of the cowling, right of the nose leg
+    var ex = skin(5.35, 302, 0).p;
+    pipe(add(ex, [0, 1, 0], 0.08), add(add(ex, [0, -1, 0], 0.22), [-1, 0, 0], 0.08), 0.075, hex("#45484c"), hex("#8e9399"));
+    // Landing light: a black LED lamp under the cowling, left of the nose leg, facing ahead
+    var lp = skin(5.3, 248, 0).p, lc = [lp[0] + 0.02, lp[1] - 0.12, lp[2]];
+    b.box(lc[0] - 0.05, lp[1] - 0.04, lc[2], 0.08, 0.12, 0.05, K);                        // its bracket
+    b.rod([lc[0] - 0.08, lc[1], lc[2]], [lc[0] + 0.06, lc[1], lc[2]], 0.1, hex("#141516"));
+    disc([lc[0] + 0.161, lc[1], lc[2]], [1, 0, 0], 0.085, hex("#2a2c2f"));
+    [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(function (q) {
+      disc([lc[0] + 0.165, lc[1] + q[0] * 0.037, lc[2] + q[1] * 0.037], [1, 0, 0], 0.028, LENS);
+    });
+    LAND = [lc[0] + 0.17, lc[1], lc[2]];
+    // Oil system breather and the fuel drain (gascolator) under the cowling
+    var ob = skin(4.15, 258, 0); b.rod(ob.p, add(ob.p, [0, -1, 0], 0.28), 0.022, MET);
+    var fd = skin(4.0, 276, 0); b.rod(fd.p, add(fd.p, [0, -1, 0], 0.16), 0.03, BRASS);
+    ellipsoid(b, add(fd.p, [0, -1, 0], 0.17), 0.04, 0.03, 0.04, BRASS);
+
+    /* --- Nose gear: shock absorber and fork --- */
+    var NW = hex("#f1f3f5");
+    // (straight down through the chin, in front of the cooling air opening, so it stays clear)
+    b.rod([5.2, -1.6, 0], [5.2, -2.3, 0], 0.085, NW);                        // strut, white like the cowling
+    b.rod([5.2, -2.3, 0], [5.2, -2.38, 0], 0.07, K);                          // rubber collar
+    b.rod([5.2, -2.38, 0], [5.21, -2.6, 0], 0.045, MET);                      // chrome piston
+    b.box(5.21, -2.66, 0, 0.2, 0.09, 0.64, NW);                               // fork crown
+    [1, -1].forEach(function (sd) {
+      b.box(5.25, -2.92, sd * 0.29, 0.14, 0.5, 0.04, NW);                     // fork legs, either side of the wheel
+      disc([5.3, -3.2, sd * 0.315], [0, 0, sd], 0.05, MET);                   // axle nuts
+    });
+
+    /* --- Main gear, inside of each wheel: a slotted steel brake disc in front of the red hub,
+       the copper brake caliper gripping it behind the leg, its brake line, and where the leg
+       holds the axle: a big hex nut and four small bolts --- */
+    [1, -1].forEach(function (sd) {
+      var z = sd * 2.36, CX = 0.6, CY = -3.15, STEEL = hex("#c3c8cd"), COP = hex("#b9532a"), N = 36;
+      for (var k = 0; k < N; k++) {                                    // the disc: a ring with slots through it
+        var a0 = k / N * Math.PI * 2, a1 = (k + 1) / N * Math.PI * 2, slot = k % 3 === 1;
+        [[0.17, 0.205], [0.205, 0.245], [0.245, 0.285]].forEach(function (rr, j) {
+          if (slot && j === 1) return;
+          [z - 0.012, z + 0.012].forEach(function (zz) {
+            b.quad([CX + rr[0] * Math.cos(a0), CY + rr[0] * Math.sin(a0), zz], [CX + rr[1] * Math.cos(a0), CY + rr[1] * Math.sin(a0), zz],
+                   [CX + rr[1] * Math.cos(a1), CY + rr[1] * Math.sin(a1), zz], [CX + rr[0] * Math.cos(a1), CY + rr[0] * Math.sin(a1), zz],
+                   [0, 0, zz < z ? -1 : 1], STEEL);
+          });
+        });
+      }
+      [0, 1, 2, 3, 4, 5].forEach(function (k) {                          // the hub's bolts, inside the disc
+        var a = k / 6 * Math.PI * 2;
+        disc([CX + 0.12 * Math.cos(a), CY + 0.12 * Math.sin(a), z - sd * 0.016], [0, 0, -sd], 0.018, MET);
+      });
+      // The caliper: a rounded copper block over the disc's back edge, its two pistons' bolts
+      // and the bleed nipple on top
+      var ca = 2.55, cpx = CX + 0.235 * Math.cos(ca), cpy = CY + 0.235 * Math.sin(ca);
+      ellipsoid(b, [cpx, cpy, z], 0.1, 0.13, 0.075, COP);
+      b.box(cpx - 0.02, cpy, z, 0.12, 0.2, 0.11, COP);
+      [-0.05, 0.05].forEach(function (dy) { disc([cpx - 0.02, cpy + dy, z - sd * 0.057], [0, 0, -sd], 0.017, MET); });
+      b.rod([cpx, cpy + 0.12, z], [cpx + 0.02, cpy + 0.17, z], 0.012, MET);
+      // The brake line: from the caliper up the back edge of the leg, into the belly
+      var gp = gearPath(sd), prev = [cpx + 0.02, cpy + 0.17, z];
+      for (var bu = 0.86; bu >= FLAT_U + 0.05; bu -= 0.05) {
+        var bp = gp(bu), nx = [bp[0] - lerp(0.17, 0.13, (bu - FLAT_U) / (1 - FLAT_U)) - 0.02, bp[1], bp[2]];
+        b.rod(prev, nx, 0.014, K); prev = nx;
+      }
+      // The axle: a washer, a big hex nut and the axle end, on the leg's inside face
+      var az = sd * 2.23;
+      disc([CX, CY, az], [0, 0, -sd], 0.075, NUT);
+      b.surf(6, 6, function (u, v) {                                    // a six-sided nut
+        var a = v * Math.PI * 2 + Math.PI / 6, rr = 0.058 * (u > 0 && u < 1 ? 1 : 0.6);
+        return [CX + rr * Math.cos(a), CY + rr * Math.sin(a), az - sd * 0.07 * u];
+      }, NUT);
+      b.rod([CX, CY, az - sd * 0.06], [CX, CY, az - sd * 0.1], 0.03, THR);
+      [[-0.06, 0.15], [0.06, 0.15], [-0.06, -0.12], [0.06, -0.12]].forEach(function (q) {   // four small bolts
+        disc([CX + q[0], CY + q[1], az - sd * 0.002], [0, 0, -sd], 0.022, NUT);
+        disc([CX + q[0], CY + q[1], az - sd * 0.006], [0, 0, -sd], 0.012, THR);
+      });
+    });
+
+    /* --- Wings: flaperon hinges and gap seals, airbrakes, drain holes, tiedown rings,
+           the stall warning vane, strobes beside the nav lights --- */
+    function wx(s, xa) { var as = Math.abs(s); return AW.le(as) - xa * AW.c(as); }
+    function wingBot(x, s) {
+      var as = Math.abs(s), c = AW.c(as), xa = clamp((AW.le(as) - x) / c, 0, 1);
+      return AW.y0 + AW.rise * as - foilThick(xa) * AW.tt * c + 0.03 * c * 4 * xa * (1 - xa) * AW.camber;
+    }
+    // A thin strip on the top (top = true) or bottom of the wing through [xa, s] points.
+    function wingLine(top, pts, wid, col) {
+      var P = [], i, k;
+      for (i = 0; i < pts.length - 1; i++) for (k = 0; k < 8; k++) {
+        var s0 = lerp(pts[i][1], pts[i + 1][1], k / 8), x0 = wx(s0, lerp(pts[i][0], pts[i + 1][0], k / 8));
+        P.push([x0, top ? wingTop(x0, s0) + 0.014 : wingBot(x0, s0) - 0.014, s0]);
+      }
+      var sl = pts[pts.length - 1][1], xl = wx(sl, pts[pts.length - 1][0]);
+      P.push([xl, top ? wingTop(xl, sl) + 0.014 : wingBot(xl, sl) - 0.014, sl]);
+      for (i = 0; i < P.length - 1; i++) {
+        var t = norm3(vsub(P[i + 1], P[i])), sv = norm3(cross([0, 1, 0], t)), h = wid / 2;
+        b.quad(add(P[i], sv, -h), add(P[i], sv, h), add(P[i + 1], sv, h), add(P[i + 1], sv, -h), [0, top ? 1 : -1, 0], col);
+      }
+    }
+    function wingPatch(top, xa0, xa1, s0, s1, col) {
+      var N = 4;
+      for (var i = 0; i < N; i++) {
+        var sa = lerp(s0, s1, i / N), sb = lerp(s0, s1, (i + 1) / N), P = [];
+        [[xa0, sa], [xa1, sa], [xa1, sb], [xa0, sb]].forEach(function (q) {
+          var x = wx(q[1], q[0]);
+          P.push([x, top ? wingTop(x, q[1]) + 0.01 : wingBot(x, q[1]) - 0.01, q[1]]);
+        });
+        b.quad(P[0], P[1], P[2], P[3], [0, top ? 1 : -1, 0], col);
+      }
+    }
+    // the fine seam where each wing joins the middle part over the cabin, top and bottom
+    [1, -1].forEach(function (sd) {
+      [true, false].forEach(function (top) {
+        wingLine(top, [0.004, 0.02, 0.06, 0.14, 0.3, 0.5, AW.hinge].map(function (xa) { return [xa, sd * AW.inner]; }), 0.022, hex("#c6ccd2"));
+      });
+    });
+    [1, -1].forEach(function (sd) {
+      wingLine(true, [[AW.hinge - 0.02, sd * (AW.inner + 0.05)], [AW.hinge - 0.02, sd * (AW.outer - 0.05)]], 0.09, RUB);   // gap seal
+      // Underneath it's clean (the flaperon hinges are inside): just the flaperon's gap, along
+      // the span and across its inner and outer ends, and an oval inspection cover by the tip
+      var GAP = hex("#6d747b");
+      wingLine(false, [[AW.hinge - 0.01, sd * (AW.inner + 0.02)], [AW.hinge - 0.01, sd * (AW.outer - 0.02)]], 0.035, GAP);
+      [AW.inner + 0.02, AW.outer - 0.02].forEach(function (s) { wingLine(false, [[AW.hinge - 0.01, sd * s], [0.985, sd * s]], 0.03, GAP); });
+      var OV = [];
+      for (var oa = 0; oa <= 24; oa++) {
+        var t = oa / 24 * Math.PI * 2;
+        OV.push([0.3 + 0.075 * Math.cos(t), sd * (15.2 + 0.75 * Math.sin(t))]);
+      }
+      wingLine(false, OV, 0.03, GAP);
+      [0, 6, 12, 18].forEach(function (k) {                                   // its screws
+        var q = OV[k], x = wx(q[1], q[0]) , y = wingBot(x, q[1]);
+        disc([x, y - 0.016, q[1]], [0, -1, 0], 0.018, MET);
+      });
+      // Airbrake: its slot's outline on top of the wing (the airbrake itself moves: BRAKE)
+      wingLine(true, [[0.36, sd * 4.5], [0.36, sd * 8.5], [0.5, sd * 8.5], [0.5, sd * 4.5], [0.36, sd * 4.5]], 0.025, D);
+      // The airbrake, closed: a white lid flush with the wing; under it, hidden in the wing, three
+      // orange rails on black posts that rise straight up out of the slot when it opens
+      var bk = new Builder(), OR = hex("#f2602c"), NS = 10;
+      for (var bi = 0; bi < NS; bi++) {
+        var bs0 = sd * lerp(4.55, 8.45, bi / NS), bs1 = sd * lerp(4.55, 8.45, (bi + 1) / NS), bsm = (bs0 + bs1) / 2,
+          bcl = AW.c(Math.abs(bsm)), bx = wx(bsm, 0.43), by = wingTop(bx, bsm), bw = 0.13 * bcl, bl = Math.abs(bs1 - bs0) + 0.004;
+        bk.box(bx, by + 0.006, bsm, bw, 0.012, bl, W2);                          // the lid's top, flush with the wing
+        bk.box(bx, by - 0.025, bsm, bw * 0.9, 0.05, bl, OR);                       // the top rail under it
+        [[0.13, 0.02], [0.23, -0.015], [0.33, 0.01]].forEach(function (r) {        // three rails, staggered a little
+          bk.box(bx + r[1], by - r[0], bsm, 0.035, 0.055, bl, OR);
+        });
+      }
+      [4.9, 6.5, 8.1].forEach(function (ps) {                                      // the black posts
+        var px = wx(sd * ps, 0.43), py = wingTop(px, sd * ps);
+        bk.box(px, py - 0.2, sd * ps, 0.05, 0.38, 0.035, K);
+      });
+      BRAKE[sd < 0 ? "L" : "R"] = bk;
+      // Water drain holes underneath, near the back of the fixed part
+      [3.5, 8, 12.5, 15.5].forEach(function (s) {
+        var x = wx(s, 0.68); disc([x, wingBot(x, sd * s) - 0.012, sd * s], [0, -1, 0], 0.025, K);
+      });
+      // Tiedown ring under the wing
+      var tx = wx(9, 0.35), ty = wingBot(tx, sd * 9);
+      b.rod([tx, ty, sd * 9], [tx, ty - 0.12, sd * 9], 0.03, MET);
+      torus([tx, ty - 0.2, sd * 9], 0.09, 0.022, "z", MET);
+    });
+    // The doors' holding pins: a tiny pin under each wing that clicks through the little hole in
+    // the open door's window.
+    [1, -1].forEach(function (sd) {
+      var pn = doorParts(sd).pin, wy = wingBot(pn[0], pn[2]), y1 = pn[1] - 0.035;
+      ellipsoid(b, [pn[0], wy, pn[2]], 0.05, 0.016, 0.05, MET);
+      b.rod([pn[0], wy + 0.02, pn[2]], [pn[0], y1, pn[2]], 0.015, MET);
+      ellipsoid(b, [pn[0], y1, pn[2]], 0.025, 0.02, 0.025, D);
+    });
+    // Stall warning vane on the left wing's leading edge
+    var sv = wx(-6, 0.0);
+    b.box(sv + 0.03, wingBot(sv, -6) - 0.03, -6, 0.1, 0.012, 0.08, MET);
+    b.box(sv - 0.03, wingBot(sv, -6) - 0.02, -6, 0.08, 0.03, 0.16, hex("#8d9399"));
+
+    /* --- Tail: rudder hinge line and hinges, elevator gap seal, hinges and U-piece, fin beacon --- */
+    // (very thin, only a shade darker than the paint: you spot them up close, as on the real one)
+    var TSEAM = hex("#b4bbc2"), FIT = hex("#d3d8dd");
+    [1, -1].forEach(function (sd) {                                   // the rudder's seam, both sides
+      var P = [];
+      for (var y = -0.1; y <= 3.5; y += 0.18) { var h = finSide(y, 0.5).hinge, q = finSide(y, h); P.push([q.x, y, sd * (q.z + 0.006)]); }
+      for (var i = 0; i < P.length - 1; i++) {
+        b.quad(add(P[i], [1, 0, 0], -0.011), add(P[i], [1, 0, 0], 0.011), add(P[i + 1], [1, 0, 0], 0.011), add(P[i + 1], [1, 0, 0], -0.011), [0, 0, sd], TSEAM);
+      }
+    });
+    function tx2(s, xa) { var as = Math.abs(s); return AT.le(as) - xa * AT.c(as); }
+    [1, -1].forEach(function (sd) {                                   // the elevator's seal, top and bottom
+      [1, -1].forEach(function (tb2) {
+        var P = [], xa = AT.hinge - 0.02, n = 14;
+        for (var i = 0; i <= n; i++) {
+          var s = lerp(AT.inner + 0.05, AT.outer, i / n);
+          P.push([tx2(s, xa), AT.y0 + tb2 * (foilThick(xa) * AT.tt * AT.c(s) + 0.005), sd * s]);
+        }
+        for (i = 0; i < n; i++) b.quad(add(P[i], [1, 0, 0], -0.014), add(P[i], [1, 0, 0], 0.014), add(P[i + 1], [1, 0, 0], 0.014), add(P[i + 1], [1, 0, 0], -0.014), [0, tb2, 0], TSEAM);
+      });
+    });
+    // The elevator's U-piece: where its push rod comes up the fin and drives the elevator
+    var ux = tx2(0, AT.hinge);
+    b.box(ux - 0.05, AT.y0 - 0.12, 0, 0.26, 0.05, 0.28, FIT);
+    [-0.12, 0.12].forEach(function (z) { b.box(ux - 0.1, AT.y0 - 0.06, z, 0.13, 0.13, 0.03, MET); });
+    // The tailplane's attach screw: a small black hole on top, in the middle, with the screw in it
+    var sv = Math.acos(-0.2) / (Math.PI * 2), sp = section(AT, 0, sv, 1);       // 40% back along the chord
+    disc([sp[0], sp[1] + 0.006, 0], [0, 1, 0], 0.06, hex("#0b0c0d"));
+    disc([sp[0], sp[1] + 0.009, 0], [0, 1, 0], 0.03, hex("#3b3f43"));
+    // Two thin whip antennas on the fin, one on each side high up, raked right back so they
+    // reach past the rudder, each with a small white ball on the tip
+    [[1, 2.85], [-1, 2.5]].forEach(function (a) {
+      var sd = a[0], q = finSide(a[1], 0.18), base = [q.x, a[1], sd * (q.z + 0.012)],
+        tip = [q.x - 2.35, a[1] + 0.3, sd * (q.z + 0.13)];
+      ellipsoid(b, base, 0.09, 0.04, 0.03, D);
+      b.rod(base, tip, 0.013, K);
+      ellipsoid(b, tip, 0.04, 0.04, 0.04, hex("#f2f2ee"));
+    });
+    // Beacon on the front of the fin, under the tailplane
+    ellipsoid(b, [finSide(3.3, 0).x - 0.02, 3.3, 0], 0.13, 0.09, 0.07, RED);
   }
   function mix3(a, c, t) { return [lerp(a[0], c[0], t), lerp(a[1], c[1], t), lerp(a[2], c[2], t)]; }
   // A small rounded blob (lights) centred at c, half-sizes rx, ry, rz.
@@ -590,34 +1813,168 @@
     }, col);
   }
 
-  // The registration (tail number) painted on both sides of the fin: a see-through picture laid
-  // just over the fin's curved sides, below the blue band.
+  // The registration (tail number) painted on both sides of the boom, in front of the fin, as on the
+  // real ones: a see-through picture laid just over the skin.
   function regDecalModel() {
-    var b = new Builder(), X0 = -11.15, X1 = -9.4, Y0 = 1.45, Y1 = 2.45, NX = 14, NY = 4, w = [1, 1, 1];
-    function finZ(x, y) {               // the fin's half thickness there (see finSurf in alphaModel)
-      var u = (y - 0.6) / 3.6, c = lerp(2.6, 2.0, u), le = lerp(-8.35, -10.15, u), xa = clamp((le - x) / c, 0, 1);
-      return foilThick(xa) * 0.12 * c + 0.012;
-    }
+    var b = new Builder(), X0 = -9.75, X1 = -6.95, H = 0.28, NX = 14, NY = 8, w = [1, 1, 1];
+    bodyRaw(0, 0);
     [-1, 1].forEach(function (sd) {
       function P(i, j) {
-        var x = lerp(X0, X1, i / NX), y = lerp(Y0, Y1, j / NY);
-        return { p: [x, y, sd * finZ(x, y)], uv: [sd > 0 ? i / NX : 1 - i / NX, 1 - j / NY] };
+        var x = lerp(X0, X1, i / NX), dy = lerp(-H, H, j / NY), d = Math.asin(clamp(dy / BODY_F.up(x), -0.99, 0.99)) * 180 / Math.PI,
+          S = bodySkin(x, sd > 0 ? d : 180 - d, 0.01);
+        return { p: S.p, n: S.n, uv: [sd > 0 ? i / NX : 1 - i / NX, 1 - j / NY] };
       }
       for (var i = 0; i < NX; i++) for (var j = 0; j < NY; j++) {
         var a = P(i, j), c = P(i + 1, j), d = P(i + 1, j + 1), e = P(i, j + 1);
-        b.quad(a.p, c.p, d.p, e.p, [0, 0, sd], w, [a.uv, c.uv, d.uv, e.uv]);
+        b.quad(a.p, c.p, d.p, e.p, a.n, w, [a.uv, c.uv, d.uv, e.uv]);
       }
     });
     return b;
   }
   function regCanvas(tail) {
     var c = document.createElement("canvas"), g;
-    c.width = 512; c.height = 256; g = c.getContext("2d");
-    g.fillStyle = "#1b2a4a"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.font = "bold 200px Arial, Helvetica, sans-serif";
-    var tw = g.measureText(tail || "").width || 1, sx = Math.min(1, 480 / tw);
-    g.setTransform(sx, 0, 0, 1, 256, 136);
+    c.width = 1024; c.height = 256; g = c.getContext("2d");
+    g.fillStyle = "#33383f"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = "bold 168px 'Arial Narrow', Arial, Helvetica, sans-serif";
+    var tw = g.measureText(tail || "").width || 1, sx = Math.min(1, 900 / tw);
+    g.setTransform(sx, 0, 0, 1.25, 512, 135);
     g.fillText(tail || "", 0, 0);
+    return c;
+  }
+
+  // The "ALPHA trainer" logo on each side, white in the blue band behind the doors.
+  var LOGO = { x0: -3.6, x1: -1.75, d0: 4, d1: 19 };
+  function logoDecalModel() {
+    var b = new Builder(), NX = 16, NY = 6, w = [1, 1, 1];
+    [-1, 1].forEach(function (sd) {
+      function P(i, j) {
+        var x = lerp(LOGO.x0, LOGO.x1, i / NX), d = lerp(LOGO.d0, LOGO.d1, j / NY), S = bodySkin(x, sd > 0 ? d : 180 - d, 0.012);
+        return { p: S.p, n: S.n, uv: [sd > 0 ? i / NX : 1 - i / NX, 1 - j / NY] };
+      }
+      for (var i = 0; i < NX; i++) for (var j = 0; j < NY; j++) {
+        var a = P(i, j), c = P(i + 1, j), d = P(i + 1, j + 1), e = P(i, j + 1);
+        b.quad(a.p, c.p, d.p, e.p, a.n, w, [a.uv, c.uv, d.uv, e.uv]);
+      }
+    });
+    return b;
+  }
+  // The fuel sign next to the filler cap, on top behind the cabin on the left (from the user's photo;
+  // wording checked with the handbook: 50 L, min. RON 90 / AKI 87, max. 10% ethanol).
+  function fuelSignModel() {
+    // it lies straight across the airplane, just ahead of the cap: you read it from behind the wing, looking forward
+    var b = new Builder(), NX = 10, NY = 6, w = [1, 1, 1];
+    function P(i, j) { var S = onRoof(-1.9 + 0.28 * (0.5 - j / NY), -0.64 + 0.42 * (i / NX - 0.5), 0.016); return { p: S.p, n: S.n, uv: [i / NX, j / NY] }; }
+    for (var i = 0; i < NX; i++) for (var j = 0; j < NY; j++) {
+      var a = P(i, j), c = P(i + 1, j), d = P(i + 1, j + 1), e = P(i, j + 1);
+      b.quad(a.p, c.p, d.p, e.p, a.n, w, [a.uv, c.uv, d.uv, e.uv]);
+    }
+    return b;
+  }
+  function fuelSignCanvas() {
+    var c = document.createElement("canvas"), g, F = " Arial, Helvetica, sans-serif", navy = "#141b33";
+    c.width = 1024; c.height = 512; g = c.getContext("2d");
+    g.scale(1, 512 / 640);                       // (drawn 1024 x 640, then fitted to the picture's size)
+    function box(x, y, W, H, r, col) {
+      g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + W, y, x + W, y + H, r); g.arcTo(x + W, y + H, x, y + H, r);
+      g.arcTo(x, y + H, x, y, r); g.arcTo(x, y, x + W, y, r); g.closePath(); g.fillStyle = col; g.fill();
+    }
+    function line(parts, y, font) {              // coloured pieces of text, centered together
+      g.font = font; g.textBaseline = "middle"; g.textAlign = "left";
+      var x = 512 - parts.reduce(function (t, q) { return t + g.measureText(q[0]).width; }, 0) / 2;
+      parts.forEach(function (q) { g.fillStyle = q[1]; g.fillText(q[0], x, y); x += g.measureText(q[0]).width; });
+    }
+    box(8, 8, 1008, 624, 46, navy); box(20, 20, 984, 600, 36, "#fbfbfa");
+    line([["MOGAS", "#c8323a"], [" or ", navy], ["AVGAS 100LL", "#2f7fc4"]], 112, "bold 75px" + F);
+    line([["min. 90 RON (AKI 87)", navy]], 222, "bold 68px" + F);
+    line([["max. 10% ethanol", navy]], 304, "600 46px" + F);
+    line([["WARNING!", navy]], 408, "bold 50px" + F);
+    box(34, 470, 956, 132, 22, navy);
+    line([["FUEL QTY 50 LITRES (13.2 US gal)", "#ffffff"]], 538, "bold 54px" + F);
+    return c;
+  }
+  // The two red parachute stickers on top behind the straps, as drawn in the airplane's handbook
+  // (POH 2.17.6, page 2-16), read from behind the wing looking forward. [middle x, z, width, length]
+  function onRoof(x, z, out) {                   // a point on the airplane's top, and which way it faces there
+    var d = 0.03, y = ROOF_TOP(x, z), n = norm3([-(ROOF_TOP(x + d, z) - ROOF_TOP(x - d, z)), 2 * d, -(ROOF_TOP(x, z + d) - ROOF_TOP(x, z - d))]);
+    return { p: addScaled([x, y, z], n, out), n: n };
+  }
+  function roofStickers() {
+    var b = new Builder(), N = 8, w = [1, 1, 1];
+    [[-1.73, 0.5, 0.46, 0.5, 0], [-2.2, 0.1, 0.44, 0.44, 0.5]].forEach(function (q) {
+      function P(i, j) {
+        var S = onRoof(q[0] + q[3] * (0.5 - j / N), q[1] + q[2] * (i / N - 0.5), 0.018);
+        return { p: S.p, n: S.n, uv: [q[4] + i / N / 2, j / N] };
+      }
+      for (var i = 0; i < N; i++) for (var j = 0; j < N; j++) {
+        var a = P(i, j), c = P(i + 1, j), d = P(i + 1, j + 1), e = P(i, j + 1);
+        b.quad(a.p, c.p, d.p, e.p, a.n, w, [a.uv, c.uv, d.uv, e.uv]);
+      }
+    });
+    return b;
+  }
+  function roofStickersCanvas() {
+    var c = document.createElement("canvas"), g, RD = "#e4342c", F = " Arial, Helvetica, sans-serif";
+    c.width = 2048; c.height = 1024; g = c.getContext("2d");
+    g.lineJoin = "round"; g.lineCap = "round"; g.textAlign = "center"; g.textBaseline = "middle";
+    function poly(pts, col, lw) {                // filled, its corners rounded by a thick outline
+      g.beginPath(); pts.forEach(function (p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); });
+      g.closePath(); g.fillStyle = g.strokeStyle = col; g.fill(); if (lw) { g.lineWidth = lw; g.stroke(); }
+    }
+    function text(t, x, y, px, col, wide, turn, font) {
+      g.save(); g.translate(x, y); g.rotate(turn || 0); g.font = (font || "bold ") + px + "px" + F; g.fillStyle = col;
+      var m = g.measureText(t).width; g.scale(wide / m, 1); g.fillText(t, 0, 0); g.restore();
+    }
+    // the red triangle with white words along its three sides: top corner at y0, foot at y1
+    function tri(x0, y0, y1, half, l, r) {
+      var H = y1 - y0, B = 74, s = Math.sqrt(H * H + half * half), a = Math.atan2(H, half);
+      poly([[x0, y0], [x0 + half, y1], [x0 - half, y1]], "#ffffff", 76);
+      poly([[x0, y0], [x0 + half, y1], [x0 - half, y1]], RD, 34);
+      var yb = y1 + 17 - B, k = B * s / half - 17 * s / half, hb = half * (yb - y0 - k) / H;
+      poly([[x0, y0 + k], [x0 + hb, yb], [x0 - hb, yb]], "#ffffff");
+      var off = B / 2 - 17, cx = half / 2 - off * Math.sin(a), cy = (y0 + y1) / 2 + off * Math.cos(a) + 30, sh = 30 / Math.tan(a);
+      text(l, x0 - cx - sh, cy, 62, "#ffffff", 300, -a); text(r, x0 + cx + sh, cy, 62, "#ffffff", r.length * 37, a);
+      text("DANGER", x0, y1 + 19 - B / 2, 62, "#ffffff", 270);
+    }
+    // 1: a parachute carrying an airplane, and the STAY CLEAR box
+    tri(512, 62, 690, 385, "EXPLOSIVE", "EGRESS");
+    g.fillStyle = g.strokeStyle = RD;
+    g.beginPath(); g.moveTo(402, 375); g.bezierCurveTo(408, 235, 616, 235, 622, 375); g.closePath(); g.fill();       // canopy
+    g.lineWidth = 7; [-106, -64, -22, 22, 64, 106].forEach(function (d) { g.beginPath(); g.moveTo(512 + d, 375); g.lineTo(512, 535); g.stroke(); });
+    g.save(); g.translate(512, 562); g.rotate(-0.1);                                                                // airplane
+    g.beginPath(); g.moveTo(-130, 18); g.quadraticCurveTo(-125, -12, -70, -16); g.quadraticCurveTo(-40, -48, 10, -38);
+    g.lineTo(40, -16); g.lineTo(110, -22); g.lineTo(138, -84); g.lineTo(160, -82); g.lineTo(150, -14); g.lineTo(40, 26);
+    g.quadraticCurveTo(-60, 46, -130, 18); g.fill();
+    g.beginPath(); g.moveTo(-60, 14); g.lineTo(190, 36); g.lineTo(195, 48); g.lineTo(40, 42); g.lineTo(-205, -6); g.lineTo(-200, -20); g.closePath(); g.fill();
+    g.restore();
+    poly([[50, 772], [974, 772], [974, 984], [50, 984]], "#ffffff", 70);
+    poly([[46, 768], [978, 768], [978, 988], [46, 988]], "#26221f", 34); poly([[46, 768], [978, 768], [978, 988], [46, 988]], "#ffffff", 12);
+    text("Rocket Deployed Parachute Egress Area", 512, 798, 50, "#26221f", 860);
+    text("STAY CLEAR", 512, 880, 118, "#26221f", 680, 0, "900 "); text("Emergency information at: www.galaxysky.cz", 512, 965, 36, "#26221f", 670, 0, "");
+    // 2: the rocket
+    g.save(); g.translate(1024, 0);
+    poly([[512, 120], [930, 845], [94, 845]], "#ffffff", 185); poly([[400, 930], [624, 930], [624, 985], [400, 985]], "#ffffff", 50);
+    tri(512, 118, 846, 418, "EXPLOSIVE", "ROCKET");
+    g.fillStyle = RD;
+    g.beginPath(); g.moveTo(512, 320); g.quadraticCurveTo(540, 350, 551, 398); g.quadraticCurveTo(512, 420, 473, 398); g.quadraticCurveTo(484, 350, 512, 320); g.fill();
+    g.beginPath(); g.moveTo(468, 418); g.quadraticCurveTo(512, 440, 556, 418); g.quadraticCurveTo(584, 510, 548, 632); g.lineTo(476, 632); g.quadraticCurveTo(440, 510, 468, 418); g.fill();
+    [-1, 1].forEach(function (d) { poly([[512 + d * 58, 545], [512 + d * 96, 590], [512 + d * 96, 696], [512 + d * 42, 640]], RD); });
+    g.strokeStyle = RD; g.lineWidth = 11; [[-12, -32], [-4, -11], [4, 11], [12, 32]].forEach(function (d) { g.beginPath(); g.moveTo(512 + d[0], 652); g.lineTo(512 + d[1], 714); g.stroke(); });
+    var a = Math.atan2(728, 418);
+    text("+386 5 3658 160", 232, 440, 46, RD, 400, -a); text("www.pipistrel-aircraft.com", 812, 478, 46, RD, 560, a);
+    text("PIPISTREL", 512, 912, 46, RD, 330, 0, ""); text("1113254", 512, 966, 30, RD, 110);
+    g.restore();
+    return c;
+  }
+  function logoCanvas() {
+    var c = document.createElement("canvas"), g;
+    c.width = 1024; c.height = 256; g = c.getContext("2d");
+    g.fillStyle = "#ffffff"; g.textBaseline = "alphabetic"; g.textAlign = "left";
+    g.font = "italic bold 118px Arial, Helvetica, sans-serif";
+    var tw = g.measureText("ALPHA").width, sx = 520 / tw;
+    g.setTransform(sx, 0, 0, 1.6, 40, 195); g.fillText("ALPHA", 0, 0);
+    g.setTransform(1, 0, 0, 1.6, 620, 195);
+    g.font = "italic 600 62px Arial, Helvetica, sans-serif";
+    g.fillText("TRAINER", 0, 0);
     return c;
   }
 
@@ -636,6 +1993,579 @@
     b.box(3.5, -0.1, 0, 0.9, 0.5, 3.0, hex("#23272c"));                // glareshield
     return b;
   }
+  // The cockpit, from photos of the Alpha Trainer's: a carbon panel with the Garmin G3X
+  // display, G5 standby, autopilot controller, the GPS/nav unit, trim indicator,
+  // airbrake knob and placards; the grey switch panel on the center console with the master
+  // switches, key, warning lights, green rockers and breakers; the throttle quadrant and the
+  // wheel brake lever; sticks in leather boots; two seats with belts. The panel and switch panel
+  // are pictures (panelCanvas), the rest is shapes (cockpitModel). Seen when the walk-around
+  // camera climbs in (the "cockpit" spot) and from the pilot's-eye views in flight.
+  var PANEL = { top: [3.03, 0.12], bottom: [2.88, -0.86], half: 1.3, bow: 0.1 };   // x, y of its top and bottom edges; half its width
+  var PANEL_PX = [1536, 600];          // the panel's part of the picture (the switch panel is to its right)
+  // Inside the panel's outline: a wide rounded oval, with a tab under the middle for the placards.
+  function panelInside(fx, fy) {
+    if (Math.pow(Math.abs(fx - 0.5) / 0.5, 4) + Math.pow(Math.abs(fy - 0.44) / 0.44, 4) <= 1) return true;
+    return fy > 0.78 && Math.pow(Math.abs(fx - 0.5) / 0.13, 4) + Math.pow(Math.max(0, fy - 0.8) / 0.2, 4) <= 1;
+  }
+  function panelScale() {
+    var max = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 2048;
+    return max >= 4096 ? 2 : 1;
+  }
+  function panelCanvas() {
+    var c = document.createElement("canvas"), g, PW = PANEL_PX[0], PH = PANEL_PX[1];
+    // Drawn in 2048 x 1024 units, at twice that (or more) so it stays sharp when you zoom in
+    var big = panelScale();
+    c.width = 2048 * big; c.height = 1024 * big; g = c.getContext("2d"); g.scale(big, big);
+    function X(f) { return f * PW; } function Y(f) { return f * PH; }
+    function rr(x0, y0, x1, y1, r, fill, stroke, lw) {        // rounded box, in panel fractions
+      var a = X(x0), b = Y(y0), w = X(x1) - a, h = Y(y1) - b;
+      g.beginPath(); g.moveTo(a + r, b); g.arcTo(a + w, b, a + w, b + h, r); g.arcTo(a + w, b + h, a, b + h, r);
+      g.arcTo(a, b + h, a, b, r); g.arcTo(a, b, a + w, b, r); g.closePath();
+      if (fill) { g.fillStyle = fill; g.fill(); }
+      if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw || 2; g.stroke(); }
+    }
+    function txt(s, fx, fy, px, col, align, bold) {
+      g.fillStyle = col || "#fff"; g.font = (bold === false ? "" : "bold ") + px + "px Arial, Helvetica, sans-serif";
+      g.textAlign = align || "center"; g.textBaseline = "middle"; g.fillText(s, X(fx), Y(fy));
+    }
+    function knob(fx, fy, r) {
+      var x = X(fx), y = Y(fy), gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+      gr.addColorStop(0, "#9aa0a6"); gr.addColorStop(1, "#2a2d31");
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = gr; g.fill();
+      g.beginPath(); g.arc(x, y, r * 0.55, 0, Math.PI * 2); g.fillStyle = "#3b3f44"; g.fill();
+    }
+    // Carbon fiber all over, then the parts
+    g.fillStyle = "#16181b"; g.fillRect(0, 0, 2048, 1024);
+    // Carbon twill: little woven tows, each catching the light along its length
+    var CW_ = 14, tw0 = g.createLinearGradient(0, 0, CW_, 0), tw1 = g.createLinearGradient(0, 0, 0, CW_);
+    [tw0, tw1].forEach(function (gr) { gr.addColorStop(0, "#101215"); gr.addColorStop(0.5, "#272b31"); gr.addColorStop(1, "#101215"); });
+    for (var i = 0; i < PW; i += CW_) for (var j = 0; j < PH; j += CW_) {
+      var odd = (Math.floor(i / CW_) + Math.floor(j / CW_ / 2) * 2 + Math.floor(j / CW_)) % 2;   // shifts each row: twill
+      g.save(); g.translate(i, j); g.fillStyle = odd ? tw0 : tw1; g.fillRect(0, 0, CW_, CW_); g.restore();
+    }
+    var sh = g.createLinearGradient(0, 0, 0, PH);                // a sheen across the top
+    sh.addColorStop(0, "rgba(255,255,255,0.10)"); sh.addColorStop(0.4, "rgba(255,255,255,0)");
+    g.fillStyle = sh; g.fillRect(0, 0, PW, PH);
+
+    // Placard under the compass: day VFR only
+    rr(0.39, 0.035, 0.61, 0.068, 2, "#0d0e10", "#8a8f95", 1.5);
+    txt("APPROVED TO FLY IN VISUAL METEOROLOGICAL CONDITIONS (VMC) ONLY.", 0.5, 0.045, 9, "#e8e8e8", "center", false);
+    txt("FLIGHTS IN INSTRUMENT METEOROLOGICAL CONDITIONS (IMC) ARE PROHIBITED.", 0.5, 0.059, 9, "#e8e8e8", "center", false);
+    // Trim indicator (far left)
+    txt("TRIM", 0.095, 0.3, 20, "#e8e8e8");
+    rr(0.07, 0.33, 0.12, 0.67, 6, "#0b0c0e", "#3a3e44", 2);
+    rr(0.088, 0.36, 0.102, 0.64, 3, "#22262b");
+    for (var t = 0; t < 9; t++) { g.fillStyle = t === 4 ? "#6dff6d" : "#2e5f2e"; g.fillRect(X(0.084), Y(0.375 + t * 0.029), X(0.022), Y(0.02)); }
+    txt("NOSE DN", 0.095, 0.69, 11, "#cfcfcf", "center", false);
+
+    // Garmin G3X Touch: bezel, the screen and its buttons
+    rr(0.13, 0.24, 0.535, 0.8, 16, "#0b0c0e", "#2d3035", 3);
+    txt("GARMIN", 0.3325, 0.258, 14, "#9aa0a6");
+    var sx0 = 0.145, sx1 = 0.52, sy0 = 0.275, sy1 = 0.745;
+    g.fillStyle = "#05070a"; g.fillRect(X(sx0), Y(sy0), X(sx1 - sx0), Y(sy1 - sy0));
+    // top bar: radios and data fields
+    g.fillStyle = "#101418"; g.fillRect(X(sx0), Y(sy0), X(sx1 - sx0), Y(0.035));
+    txt("COM1 122.800", 0.15, 0.2925, 14, "#3cf03c", "left"); txt("118.100", 0.245, 0.2925, 14, "#ffffff", "left");
+    txt("GS ---", 0.33, 0.2925, 14, "#e040fb", "left"); txt("TRK 359°", 0.4, 0.2925, 14, "#ffffff", "left");
+    txt("XPDR 1200 GND", 0.515, 0.2925, 14, "#3cf03c", "right");
+    // attitude with synthetic terrain
+    var ax0 = 0.215, ax1 = 0.465, ay0 = 0.31, ay1 = 0.56, hz = 0.46;
+    var sky = g.createLinearGradient(0, Y(ay0), 0, Y(hz));
+    sky.addColorStop(0, "#1f5fc4"); sky.addColorStop(1, "#8fbdf0");
+    g.fillStyle = sky; g.fillRect(X(ax0), Y(ay0), X(ax1 - ax0), Y(hz - ay0));
+    var gnd = g.createLinearGradient(0, Y(hz), 0, Y(ay1));
+    gnd.addColorStop(0, "#6f9c4c"); gnd.addColorStop(1, "#3e6a2c");
+    g.fillStyle = gnd; g.fillRect(X(ax0), Y(hz), X(ax1 - ax0), Y(ay1 - hz));
+    // synthetic vision: rolling green hills to the horizon, lighter far away
+    [["#7fae58", 0.012, 1.7], ["#5f9142", 0.006, 2.9], ["#4b7d33", 0.0, 4.3]].forEach(function (hl, q) {
+      g.fillStyle = hl[0]; g.beginPath(); g.moveTo(X(ax0), Y(ay1));
+      for (var k = 0; k <= 40; k++) g.lineTo(X(lerp(ax0, ax1, k / 40)), Y(hz - hl[1] + q * 0.018 - 0.01 * Math.abs(Math.sin(k * 0.37 * hl[2] + q))));
+      g.lineTo(X(ax1), Y(ay1)); g.fill();
+    });
+    g.strokeStyle = "rgba(255,255,255,0.12)"; g.lineWidth = 1;                // terrain grid
+    for (var gk = 0; gk < 8; gk++) { g.beginPath(); g.moveTo(X(ax0), Y(hz + 0.02 + gk * 0.012)); g.lineTo(X(ax1), Y(hz + 0.02 + gk * 0.012)); g.stroke(); }
+    g.strokeStyle = "#ffffff"; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(X(ax0), Y(hz)); g.lineTo(X(ax1), Y(hz)); g.stroke();
+    [-2, -1, 1, 2].forEach(function (p) {                         // pitch ladder
+      var y = Y(hz - p * 0.03), w = X(p % 2 ? 0.02 : 0.035);
+      g.beginPath(); g.moveTo(X(0.34) - w, y); g.lineTo(X(0.34) + w, y); g.stroke();
+    });
+    g.beginPath(); g.arc(X(0.34), Y(0.44), Y(0.11), Math.PI * 1.2, Math.PI * 1.8); g.stroke();   // bank arc
+    for (var bk = -2; bk <= 2; bk++) {
+      var ba = Math.PI * 1.5 + bk * 0.17, R0 = Y(0.11), R1 = Y(bk ? 0.125 : 0.13);
+      g.beginPath(); g.moveTo(X(0.34) + Math.cos(ba) * R0, Y(0.44) + Math.sin(ba) * R0);
+      g.lineTo(X(0.34) + Math.cos(ba) * R1, Y(0.44) + Math.sin(ba) * R1); g.stroke();
+    }
+    g.fillStyle = "#ffd400";                                       // the airplane symbol
+    g.beginPath(); g.moveTo(X(0.34), Y(hz)); g.lineTo(X(0.31), Y(hz + 0.025)); g.lineTo(X(0.325), Y(hz + 0.025)); g.lineTo(X(0.34), Y(hz + 0.012));
+    g.lineTo(X(0.355), Y(hz + 0.025)); g.lineTo(X(0.37), Y(hz + 0.025)); g.closePath(); g.fill();
+    g.fillRect(X(0.27), Y(hz) - 3, X(0.025), 6); g.fillRect(X(0.385), Y(hz) - 3, X(0.025), 6);
+    // airspeed and altitude tapes
+    [[0.222, 0.262, ["60", "50", "40", "30", "20"], "0"], [0.418, 0.462, ["800", "700", "600", "500", "400"], "590"]].forEach(function (tp) {
+      g.fillStyle = "rgba(30,34,40,0.75)"; g.fillRect(X(tp[0]), Y(0.325), X(tp[1] - tp[0]), Y(0.22));
+      tp[2].forEach(function (n, q) { txt(n, (tp[0] + tp[1]) / 2, 0.345 + q * 0.045, 15, "#fff"); });
+      rr(tp[0] - 0.004, 0.418, tp[1] + 0.004, 0.452, 4, "#000", "#fff", 2);
+      txt(tp[3], (tp[0] + tp[1]) / 2, 0.435, 17, "#fff");
+    });
+    txt("29.92 IN", 0.44, 0.565, 12, "#33d6ff");
+    // engine strip, left
+    g.fillStyle = "#0d1013"; g.fillRect(X(sx0), Y(0.31), X(0.065), Y(0.435));
+    function dial(cy, label, val, needle) {                       // round engine gauges: arc, needle, value
+      var cx = X(0.1775), R = Y(0.032), a0 = Math.PI * 0.8, a1 = Math.PI * 2.2;
+      [["#2fbf3a", 0, 0.72], ["#e3c21b", 0.72, 0.86], ["#e02a2a", 0.86, 1]].forEach(function (sg) {
+        g.strokeStyle = sg[0]; g.lineWidth = 6; g.beginPath(); g.arc(cx, Y(cy), R, lerp(a0, a1, sg[1]), lerp(a0, a1, sg[2])); g.stroke();
+      });
+      var na = lerp(a0, a1, needle);
+      g.strokeStyle = "#fff"; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, Y(cy)); g.lineTo(cx + Math.cos(na) * R * 0.95, Y(cy) + Math.sin(na) * R * 0.95); g.stroke();
+      txt(label, 0.1775, cy + 0.02, 10, "#ccc"); txt(val, 0.1775, cy + 0.04, 15, "#fff");
+    }
+    dial(0.345, "MAN IN", "29.2", 0.75);
+    dial(0.43, "RPM", "0", 0.0);
+    [["GPH", "0.0"], ["FUEL", "12.7"], ["OIL P", "0"], ["OIL T", "68"], ["VOLTS", "12.6"]].forEach(function (row, q) {
+      var y = 0.505 + q * 0.045;
+      txt(row[0], 0.149, y, 11, "#cfcfcf", "left"); txt(row[1], 0.207, y, 12, "#fff", "right");
+      g.fillStyle = "#1f2a1f"; g.fillRect(X(0.149), Y(y + 0.012), X(0.058), Y(0.012));
+      g.fillStyle = q === 0 ? "#e02a2a" : "#2fbf3a"; g.fillRect(X(0.149), Y(y + 0.012), X(0.058) * (q === 0 ? 0.05 : 0.55), Y(0.012));
+    });
+    // HSI and the boxes below the attitude
+    g.fillStyle = "#06080b"; g.fillRect(X(0.215), Y(0.56), X(0.305), Y(0.185));
+    var hx = X(0.33), hy = Y(0.665), hr = Y(0.072);
+    g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc(hx, hy, hr, 0, Math.PI * 2); g.stroke();
+    for (var d = 0; d < 36; d++) {
+      var a = d / 36 * Math.PI * 2 - Math.PI / 2, r1 = d % 3 ? hr * 0.9 : hr * 0.82;
+      g.beginPath(); g.moveTo(hx + Math.cos(a) * hr, hy + Math.sin(a) * hr); g.lineTo(hx + Math.cos(a) * r1, hy + Math.sin(a) * r1); g.stroke();
+    }
+    ["N", "3", "6", "E", "12", "15", "S", "21", "24", "W", "30", "33"].forEach(function (s, q) {
+      var a = q / 12 * Math.PI * 2 - Math.PI / 2;
+      g.fillStyle = "#fff"; g.font = "bold 13px Arial"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(s, hx + Math.cos(a) * hr * 0.68, hy + Math.sin(a) * hr * 0.68);
+    });
+    g.strokeStyle = "#e040fb"; g.lineWidth = 4; g.beginPath(); g.moveTo(hx, hy + hr * 0.55); g.lineTo(hx, hy - hr * 0.55); g.stroke();
+    g.fillStyle = "#e040fb"; g.beginPath(); g.moveTo(hx, hy - hr * 0.62); g.lineTo(hx - 8, hy - hr * 0.45); g.lineTo(hx + 8, hy - hr * 0.45); g.fill();
+    g.fillStyle = "#fff"; g.beginPath(); g.moveTo(hx, hy - 10); g.lineTo(hx - 9, hy + 8); g.lineTo(hx + 9, hy + 8); g.fill();
+    rr(0.315, 0.575, 0.345, 0.6, 3, "#000", "#fff", 1.5); txt("359°", 0.33, 0.5875, 13, "#fff");
+    rr(0.22, 0.6, 0.29, 0.66, 3, "#111", "#555", 1); txt("WPT KTKI", 0.255, 0.615, 11, "#e040fb"); txt("DIS 0.0", 0.255, 0.64, 11, "#fff");
+    // traffic box, lower left: ADS-B in, rings round you
+    g.fillStyle = "#05070a"; g.fillRect(X(0.215), Y(0.665), X(0.075), Y(0.075));
+    txt("GDL ADS-B", 0.218, 0.675, 9, "#fff", "left", false); txt("Operating", 0.218, 0.69, 9, "#3cf03c", "left", false);
+    g.strokeStyle = "#cfd3d6"; g.lineWidth = 1;
+    [0.02, 0.035].forEach(function (rad) { g.beginPath(); g.arc(X(0.258), Y(0.715), Y(rad), 0, Math.PI * 2); g.stroke(); });
+    g.fillStyle = "#fff"; g.beginPath(); g.moveTo(X(0.258), Y(0.705)); g.lineTo(X(0.254), Y(0.722)); g.lineTo(X(0.262), Y(0.722)); g.fill();
+    g.fillStyle = "#30e0ff"; g.beginPath(); g.moveTo(X(0.272), Y(0.695)); g.lineTo(X(0.268), Y(0.705)); g.lineTo(X(0.276), Y(0.705)); g.fill();
+    // map inset, lower right
+    g.fillStyle = "#1b3a24"; g.fillRect(X(0.425), Y(0.57), X(0.09), Y(0.165));
+    g.strokeStyle = "#7d8a93"; g.lineWidth = 5; g.beginPath(); g.moveTo(X(0.47), Y(0.58)); g.lineTo(X(0.47), Y(0.72)); g.stroke();
+    g.strokeStyle = "#e040fb"; g.lineWidth = 2; g.beginPath(); g.moveTo(X(0.455), Y(0.73)); g.lineTo(X(0.49), Y(0.58)); g.stroke();
+    g.fillStyle = "#fff"; g.beginPath(); g.moveTo(X(0.455), Y(0.66)); g.lineTo(X(0.45), Y(0.675)); g.lineTo(X(0.46), Y(0.675)); g.fill();
+    txt("Active Flight Plan", 0.47, 0.585, 10, "#fff", "center", false);
+    // the buttons and knobs under the screen
+    for (var bb = 0; bb < 7; bb++) rr(0.175 + bb * 0.045, 0.752, 0.205 + bb * 0.045, 0.772, 4, "#2a2d31", "#44484e", 1);
+    txt("MENU", 0.4375, 0.762, 9, "#ddd"); txt("BACK", 0.4825, 0.762, 9, "#ddd"); txt("NRST", 0.1925, 0.762, 9, "#ddd");
+    knob(0.142, 0.765, 15); knob(0.523, 0.765, 15);
+
+    // Autopilot controller, above the display
+    rr(0.30, 0.075, 0.545, 0.235, 10, "#2a2d32", "#4a4e55", 2);
+    knob(0.322, 0.135, 21); knob(0.523, 0.135, 21);
+    txt("HDG/TRK", 0.322, 0.088, 10, "#ddd"); txt("ALT SEL", 0.523, 0.088, 10, "#ddd");
+    txt("PUSH SYNC", 0.322, 0.178, 7, "#aaa", "center", false); txt("PUSH CRS", 0.523, 0.178, 7, "#aaa", "center", false);
+    function apBtn(lab, x0, y0, led) {
+      rr(x0, y0, x0 + 0.026, y0 + 0.036, 4, "#17191c", "#5a5f66", 1);
+      txt(lab, x0 + 0.013, y0 + 0.022, 10, "#f0f0f0");
+      g.fillStyle = led || "#3a3d41"; g.fillRect(X(x0 + 0.009), Y(y0 + 0.005), X(0.008), Y(0.006));
+    }
+    apBtn("APR", 0.348, 0.09); apBtn("AP", 0.38, 0.09); apBtn("LVL", 0.412, 0.09, "#4dd0ff"); apBtn("IAS", 0.476, 0.09);
+    apBtn("NAV", 0.348, 0.137); apBtn("FD", 0.38, 0.137); apBtn("YD", 0.412, 0.137); apBtn("VNAV", 0.476, 0.137);
+    apBtn("HDG", 0.307, 0.188); apBtn("TRK", 0.338, 0.188); apBtn("VS", 0.476, 0.188); apBtn("ALT", 0.509, 0.188);
+    // the up/down wheel between them
+    rr(0.444, 0.095, 0.468, 0.215, 5, "#0e0f11", "#4a4e55", 1);
+    for (var wl = 0; wl < 9; wl++) { g.fillStyle = wl % 2 ? "#2c2f33" : "#55595f"; g.fillRect(X(0.449), Y(0.112 + wl * 0.009), X(0.014), Y(0.006)); }
+    txt("UP", 0.456, 0.103, 7, "#ccc"); txt("DN", 0.456, 0.208, 7, "#ccc");
+
+    // Garmin G5 standby (attitude)
+    rr(0.584, 0.14, 0.712, 0.42, 10, "#0b0c0e", "#2d3035", 2);
+    txt("GARMIN", 0.648, 0.157, 12, "#9aa0a6");
+    var gx0 = 0.596, gx1 = 0.7, gy0 = 0.175, gy1 = 0.385, gh = 0.29;
+    g.fillStyle = "#1f62c6"; g.fillRect(X(gx0), Y(gy0), X(gx1 - gx0), Y(gh - gy0));
+    g.fillStyle = "#8a5a2c"; g.fillRect(X(gx0), Y(gh), X(gx1 - gx0), Y(gy1 - gh));
+    g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.moveTo(X(gx0), Y(gh)); g.lineTo(X(gx1), Y(gh)); g.stroke();
+    g.fillStyle = "#ffd400"; g.fillRect(X(0.628), Y(gh) - 2, X(0.04), 5);
+    g.fillStyle = "rgba(30,34,40,0.7)"; g.fillRect(X(gx0), Y(gy0), X(0.018), Y(gy1 - gy0)); g.fillRect(X(gx1 - 0.022), Y(gy0), X(0.022), Y(gy1 - gy0));
+    txt("0", 0.605, gh, 12, "#fff"); txt("590", 0.689, gh, 11, "#fff");
+    knob(0.703, 0.405, 9);
+
+    // Airbrake knob and its switches
+    txt("AIRBRAKES", 0.82, 0.30, 15, "#f0f0f0");
+    knob(0.82, 0.355, 26);
+    g.strokeStyle = "#fff"; g.lineWidth = 4; g.beginPath(); g.moveTo(X(0.82), Y(0.355)); g.lineTo(X(0.82), Y(0.325)); g.stroke();
+    txt("MAX", 0.79, 0.395, 10, "#ccc"); txt("AUTO", 0.853, 0.333, 10, "#ccc"); txt("MAX", 0.852, 0.395, 10, "#ccc");
+    g.strokeStyle = "#cfd3d6"; g.lineWidth = 2; g.beginPath(); g.arc(X(0.82), Y(0.355), 36, Math.PI * 0.75, Math.PI * 2.25); g.stroke();
+    rr(0.765, 0.375, 0.79, 0.395, 3, "#25282d", "#555", 1); rr(0.85, 0.375, 0.875, 0.395, 3, "#25282d", "#555", 1);
+    // The GPS/nav unit with the transponder (our airplanes have no separate radios above or below it)
+    rr(0.584, 0.475, 0.826, 0.6, 6, "#202327", "#40444a", 2);
+    knob(0.6, 0.54, 15); knob(0.81, 0.54, 15);
+    rr(0.625, 0.487, 0.785, 0.588, 3, "#0d2b33");
+    var icons = ["#3cf03c", "#f0d43c", "#3cf03c", "#3cf03c", "#9bd", "#3cf03c", "#f0d43c", "#3cf03c", "#9bd", "#3cf03c", "#3cf03c", "#f0d43c"];
+    var apps = ["Map", "Traffic", "Terrain", "Weather", "Nearest", "Waypoint", "Flt Plan", "Proc", "Audio", "Utility"];
+    apps.forEach(function (nm, q) {
+      var x0 = 0.63 + (q % 5) * 0.023, y0 = 0.493 + Math.floor(q / 5) * 0.042;
+      rr(x0, y0, x0 + 0.019, y0 + 0.024, 3, "#123f4a", icons[q], 2);
+      g.fillStyle = icons[q]; g.beginPath(); g.arc(X(x0 + 0.0095), Y(y0 + 0.012), 5, 0, Math.PI * 2); g.fill();
+      txt(nm, x0 + 0.0095, y0 + 0.032, 7, "#e8e8e8", "center", false);
+    });
+    rr(0.748, 0.49, 0.782, 0.578, 3, "#0a1a1f", "#3cf03c", 1.5);
+    txt("XPDR", 0.765, 0.505, 9, "#cfd3d6"); txt("ALT", 0.765, 0.525, 10, "#3cf03c"); txt("1200", 0.765, 0.552, 14, "#ffffff");
+    // Placards on the right: passenger warning, the small one above it, and the ELT remote switch
+    rr(0.84, 0.38, 0.95, 0.47, 3, "#f4f4f2", "#d22a2a", 3);
+    txt("PASSENGER WARNING", 0.895, 0.395, 12, "#d22a2a");
+    ["THIS AIRCRAFT WAS MANUFACTURED IN", "ACCORDANCE WITH LIGHT SPORT AIRCRAFT", "AIRWORTHINESS STANDARDS AND DOES NOT",
+     "CONFORM TO STANDARD CATEGORY", "AIRWORTHINESS REQUIREMENTS."].forEach(function (ln, q) {
+      txt(ln, 0.895, 0.41 + q * 0.0115, 7, "#333", "center", false);
+    });
+    rr(0.885, 0.3, 0.95, 0.352, 2, "#e8e8e6");
+    [["kW", "60"], ["MTOW", "550 kg"], ["CREW WT", "200 kg"]].forEach(function (r4, q) {
+      txt(r4[0], 0.888, 0.31 + q * 0.015, 7, "#222", "left"); txt(r4[1], 0.947, 0.31 + q * 0.015, 7, "#222", "right", false);
+    });
+    rr(0.855, 0.6, 0.905, 0.72, 5, "#0d0e10", "#3a3e44", 2);
+    txt("ELT", 0.88, 0.615, 11, "#f0f0f0");
+    rr(0.872, 0.64, 0.888, 0.69, 3, "#9aa0a6"); g.beginPath(); g.arc(X(0.88), Y(0.705), 5, 0, Math.PI * 2); g.fillStyle = "#e02a2a"; g.fill();
+    // The tab under the middle: baggage limit, operating speeds, the L/R switch, flap speeds
+    txt("BAGGAGE WEIGHT limit 22 lbs (10 kg)", 0.5, 0.808, 13, "#f0f0f0");
+    rr(0.385, 0.835, 0.472, 0.975, 3, "#0f1012", "#bbb", 1.5);
+    txt("OPERATING SPEEDS", 0.4285, 0.85, 10, "#fff");
+    [["VS0  42", "VNE"], ["VS1  49", "130"], ["VA   92", "KIAS"], ["VNO 104", ""]].forEach(function (r2, q) {
+      txt(r2[0], 0.39, 0.875 + q * 0.026, 11, "#fff", "left"); txt(r2[1], 0.465, 0.875 + q * 0.026, q === 1 ? 16 : 10, "#fff", "right");
+    });
+    rr(0.48, 0.85, 0.52, 0.95, 4, "#0b0c0e", "#666", 1.5);
+    txt("L", 0.488, 0.87, 12, "#fff"); txt("R", 0.512, 0.87, 12, "#fff");
+    rr(0.492, 0.895, 0.508, 0.93, 3, "#e8e8e8");
+    rr(0.528, 0.835, 0.615, 0.975, 3, "#0f1012", "#bbb", 1.5);
+    txt("MAX EXTENSION SPEED", 0.5715, 0.85, 9, "#fff"); txt("FLAPS", 0.5715, 0.868, 12, "#fff");
+    [["+2", "60"], ["+1", "70"], ["0", "130"]].forEach(function (r3, q) {
+      txt(r3[0], 0.545, 0.893 + q * 0.026, 12, "#fff"); txt(r3[1] + " KIAS", 0.605, 0.893 + q * 0.026, 12, "#fff", "right");
+    });
+
+    // The switch panel (its own part of the picture, 512 x 1024, to the right of the panel)
+    g.save(); g.translate(1536, 0);
+    var mg = g.createLinearGradient(0, 0, 512, 1024);
+    mg.addColorStop(0, "#34383d"); mg.addColorStop(1, "#24272b");
+    g.fillStyle = mg; g.fillRect(0, 0, 512, 1024);
+    g.strokeStyle = "#111315"; g.lineWidth = 10; g.strokeRect(5, 5, 502, 1014);
+    [[24, 24], [488, 24], [24, 1000], [488, 1000]].forEach(function (q) {          // its corner screws
+      g.beginPath(); g.arc(q[0], q[1], 8, 0, Math.PI * 2); g.fillStyle = "#8d9399"; g.fill();
+      g.fillStyle = "#3a3e43"; g.fillRect(q[0] - 6, q[1] - 1.5, 12, 3);
+    });
+    function lab(s, x, y, px) { g.fillStyle = "#f2f2f2"; g.font = "bold " + px + "px Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(s, x, y); }
+    function toggle(x, y) {
+      g.beginPath(); g.arc(x, y, 24, 0, Math.PI * 2); g.fillStyle = "#c9cdd2"; g.fill();
+      g.beginPath(); g.arc(x, y, 14, 0, Math.PI * 2); g.fillStyle = "#8e949a"; g.fill();
+      g.fillStyle = "#e6e8ea"; g.fillRect(x - 6, y - 44, 12, 40);
+    }
+    g.strokeStyle = "#e8e8e8"; g.lineWidth = 2; g.strokeRect(40, 26, 180, 46);      // the MASTER box
+    lab("MASTER", 130, 50, 30);
+    toggle(90, 130); toggle(175, 130); lab("BAT", 90, 180, 20); lab("GEN", 175, 180, 20);
+    var kg = g.createRadialGradient(390, 120, 8, 400, 130, 62);           // the ignition key
+    kg.addColorStop(0, "#f4f5f6"); kg.addColorStop(1, "#8d9399");
+    g.beginPath(); g.arc(400, 130, 60, 0, Math.PI * 2); g.fillStyle = kg; g.fill();
+    g.fillStyle = "#565b61"; g.fillRect(392, 90, 16, 80);
+    lab("OFF  L  R  BOTH  START", 400, 215, 15);
+    toggle(90, 290); toggle(175, 290); lab("AVIONICS", 90, 340, 15); lab("FUEL PUMP", 175, 340, 15);
+    [["#e0262b", "GEN FAIL"], ["#f0a020", "FUEL P"], ["#f0a020", "BATTERY"]].forEach(function (L, q) {
+      var x = 290 + q * 75;
+      g.beginPath(); g.arc(x, 280, 18, 0, Math.PI * 2); g.fillStyle = L[0]; g.fill();
+      g.beginPath(); g.arc(x - 5, 275, 6, 0, Math.PI * 2); g.fillStyle = "rgba(255,255,255,0.5)"; g.fill();
+      lab(L[1], x, 320, 13);
+    });
+    ["NAV/AC", "STROBE", "LAND", "TAXI", "12V"].forEach(function (s, q) {       // green rocker switches
+      var x = 52 + q * 88;
+      g.fillStyle = "#1e2a1e"; g.fillRect(x - 4, 386, 72, 108);
+      var rg = g.createLinearGradient(0, 390, 0, 490);
+      rg.addColorStop(0, "#5cd65c"); rg.addColorStop(0.5, "#2f9a2f"); rg.addColorStop(1, "#1f6b1f");
+      g.fillStyle = rg; g.fillRect(x, 390, 64, 100);
+      g.fillStyle = "rgba(255,255,255,0.25)"; g.fillRect(x + 6, 396, 52, 10);
+      lab(s, x + 32, 512, 14);
+    });
+    var cbs = ["G3X", "G5", "AP", "COM1", "COM2", "XPDR", "AUDIO", "ELT", "NAV", "STRB", "LAND", "TAXI", "PUMP", "GEN", "INST", "12V"];
+    cbs.forEach(function (s, q) {                                          // circuit breakers
+      var x = 80 + (q % 4) * 117, y = 590 + Math.floor(q / 4) * 92;
+      lab(s, x, y - 30, 14);
+      g.beginPath(); g.arc(x, y + 8, 26, 0, Math.PI * 2); g.fillStyle = "#6b7076"; g.fill();      // its metal collar
+      g.beginPath(); g.arc(x, y + 8, 21, 0, Math.PI * 2); g.fillStyle = "#0e0f10"; g.fill();
+      g.beginPath(); g.arc(x - 6, y + 2, 6, 0, Math.PI * 2); g.fillStyle = "#3a3c3f"; g.fill();
+      lab(["5", "2", "5", "5", "5", "2", "2", "1", "3", "3", "5", "5", "5", "15", "2", "5"][q], x, y + 9, 13);
+    });
+    g.beginPath(); g.arc(256, 960, 44, 0, Math.PI * 2); g.fillStyle = "#26282b"; g.fill();
+    g.beginPath(); g.arc(256, 960, 30, 0, Math.PI * 2); g.fillStyle = "#121314"; g.fill();
+    lab("DIM", 340, 960, 16);
+    g.restore();
+    return c;
+  }
+  // The panel and switch panel faces, for the picture above.
+  var SCREENS_OFF = null;
+  function panelModel() {
+    var b = new Builder(), NX = 64, NY = 32, w = [1, 1, 1];
+    var PU = PANEL_PX[0] / 2048, PV = PANEL_PX[1] / 1024;
+    function P(fx, fy) {
+      var x = lerp(PANEL.top[0], PANEL.bottom[0], fy) - PANEL.bow * Math.pow(2 * fx - 1, 2);
+      return [x, lerp(PANEL.top[1], PANEL.bottom[1], fy), lerp(-PANEL.half, PANEL.half, fx)];
+    }
+    for (var i = 0; i < NX; i++) for (var j = 0; j < NY; j++) {
+      var f0 = i / NX, f1 = (i + 1) / NX, g0 = j / NY, g1 = (j + 1) / NY;
+      if (!panelInside((f0 + f1) / 2, (g0 + g1) / 2)) continue;
+      b.quad(P(f0, g0), P(f1, g0), P(f1, g1), P(f0, g1), [-1, 0.15, 0], w,
+             [[f0 * PU, g0 * PV], [f1 * PU, g0 * PV], [f1 * PU, g1 * PV], [f0 * PU, g1 * PV]]);
+    }
+    // The screens with the power off: black covers just in front of each (SCREENS_OFF)
+    var off = new Builder(), K = [0, 0, 0];
+    [[0.145, 0.275, 0.52, 0.745],                 // G3X
+     [0.596, 0.175, 0.7, 0.385],                  // G5
+     [0.625, 0.487, 0.785, 0.588],                // the GPS/nav unit
+     [0.08, 0.37, 0.11, 0.645]].forEach(function (r) {              // the trim indicator's lights
+      var Q = function (fx, fy) { var p = P(fx, fy); return [p[0] - 0.006, p[1], p[2]]; };
+      off.quad(Q(r[0], r[1]), Q(r[2], r[1]), Q(r[2], r[3]), Q(r[0], r[3]), [-1, 0.15, 0], K);
+    });
+    SCREENS_OFF = off;
+    // Switch panel: on the front of the center console, leaning back
+    var bt = [2.6, -1.52], tp = [2.8, -0.9], hz = 0.19;
+    b.quad([bt[0], bt[1], -hz], [bt[0], bt[1], hz], [tp[0], tp[1], hz], [tp[0], tp[1], -hz], [-0.95, 0.3, 0], w,
+           [[0.75, 1], [1, 1], [1, 0], [0.75, 0]]);
+    return b;
+  }
+  // A flat slab from p0 to p1 (in the side view, x and y), w wide (across, z centered on z0)
+  // and th thick (seat backs, straps, levers).
+  function torus3(b, c, R, r, col) {          // a small ring around the Z axis
+    b.surf(14, 6, function (u, v) {
+      var a = u * Math.PI * 2, q = v * Math.PI * 2, m = R + r * Math.cos(q);
+      return [c[0] + m * Math.cos(a), c[1] + m * Math.sin(a), c[2] + r * Math.sin(q)];
+    }, col);
+  }
+  function vlerp2(a, c, t) { return [lerp(a[0], c[0], t), lerp(a[1], c[1], t)]; }
+  function slab(b, p0, p1, z0, w, th, col) {
+    var dx = p1[0] - p0[0], dy = p1[1] - p0[1], L = Math.sqrt(dx * dx + dy * dy), nx = -dy / L * th / 2, ny = dx / L * th / 2;
+    var A = [p0[0] + nx, p0[1] + ny], B2 = [p1[0] + nx, p1[1] + ny], C = [p1[0] - nx, p1[1] - ny], E = [p0[0] - nx, p0[1] - ny],
+      za = z0 - w / 2, zb = z0 + w / 2, n1 = [nx, ny, 0], n2 = [-nx, -ny, 0];
+    b.quad([A[0], A[1], za], [B2[0], B2[1], za], [B2[0], B2[1], zb], [A[0], A[1], zb], n1, col);
+    b.quad([E[0], E[1], za], [C[0], C[1], za], [C[0], C[1], zb], [E[0], E[1], zb], n2, col);
+    b.quad([A[0], A[1], za], [B2[0], B2[1], za], [C[0], C[1], za], [E[0], E[1], za], [0, 0, -1], col);
+    b.quad([A[0], A[1], zb], [B2[0], B2[1], zb], [C[0], C[1], zb], [E[0], E[1], zb], [0, 0, 1], col);
+    b.quad([A[0], A[1], za], [A[0], A[1], zb], [E[0], E[1], zb], [E[0], E[1], za], [-dx, -dy, 0], col);
+    b.quad([B2[0], B2[1], za], [B2[0], B2[1], zb], [C[0], C[1], zb], [C[0], C[1], za], [dx, dy, 0], col);
+  }
+  var HEAD = null;
+  function cockpitModel() {
+    HEAD = new Builder();
+    var b = new Builder(), CF = hex("#1d2023"), CON = hex("#d4d7da"), BLK = hex("#1b1c1e"), MET = hex("#c3c7cc"),
+      SEAT = hex("#cfc8ba"), BOL = hex("#8d8f92"), BELT = hex("#151617"), BOOT = hex("#2c2e31"), FLOOR = hex("#34373b"),
+      WALL = hex("#c9cdd1"), BH = hex("#bdb6a8");
+    // The dashboard the panel sits in: a smooth dark shell from a lip round the panel's edge,
+    // widening forward until it meets the cabin walls and the windshield's base, so the panel
+    // isn't a loose plate (you see its side through an open door)
+    b.surf(22, 72, function (u, v) {
+      var a = v * Math.PI * 2, c = sgnPow(Math.cos(a), 0.5), sn = sgnPow(Math.sin(a), 0.5),
+        g = clamp((u - 0.14) / 0.86, 0, 1), e = g * g * (3 - 2 * g), lip = u < 0.14 ? lerp(0.97, 1.05, u / 0.14) : 1.05,
+        fl = clamp((g - 0.38) / 0.45, 0, 1),              // (it meets the walls ahead of the doors' front edge)
+        hw = PANEL.half * lip + 0.45 * fl * fl * (3 - 2 * fl),
+        cy = -0.311, up = 0.431 * lip + 0.3 * e, dn = 0.431 * lip + 0.45 * e,
+        z = c * hw, y = cy + sn * (sn > 0 ? up : dn), fy = clamp((PANEL.top[1] - y) / 0.98, 0, 1),
+        face = lerp(PANEL.top[0], PANEL.bottom[0], fy) - PANEL.bow * Math.min(1, Math.pow(z / PANEL.half, 2)),
+        tab = sn < 0 && Math.abs(z) < 0.42;                // (behind the placards under the middle)
+      return [face + (u < 0.14 ? (tab ? 0.02 : -0.014) : lerp(0.02, 1.3, g)), y, z];
+    }, CF);
+    // a solid cover over the panel's back, so its picture never shows from behind
+    for (var pi = 0; pi < 64; pi++) for (var pj = 0; pj < 32; pj++) {
+      if (!panelInside((pi + 0.5) / 64, (pj + 0.5) / 32)) continue;
+      var pq = [[0, 0], [1, 0], [1, 1], [0, 1]].map(function (q) {
+        var fx = (pi + q[0]) / 64, fy = (pj + q[1]) / 32;
+        return [lerp(PANEL.top[0], PANEL.bottom[0], fy) - PANEL.bow * Math.pow(2 * fx - 1, 2) + 0.03,
+                lerp(PANEL.top[1], PANEL.bottom[1], fy), lerp(-PANEL.half, PANEL.half, fx)];
+      });
+      b.quad(pq[0], pq[1], pq[2], pq[3], [1, 0, 0], CF);
+    }
+    // ... and the dark wall in front of it, up to the bottom of the windshield
+    for (var wi = 0; wi < 16; wi++) for (var wj = 0; wj < 24; wj++) {
+      var wa = [0, 1, 1, 0].map(function (q, k) {
+        var u = (wi + q) / 16, v = (wj + (k > 1 ? 1 : 0)) / 24;
+        return [4.32 - 0.1 * u, lerp(0.1, 1.15, u), lerp(-1.5, 1.5, v)];
+      });
+      b.quad(wa[0], wa[1], wa[2], wa[3], [-1, -0.1, 0], CF);
+    }
+    // Floor, lower walls, the bulkhead behind the seats
+    b.box(1.8, -1.78, 0, 5.2, 0.05, 3.0, FLOOR);
+    [-1, 1].forEach(function (sd) {
+      b.box(1.6, -1.75, sd * 1.66, 5.0, 0.35, 0.06, WALL);
+    });
+    b.box(4.4, -1.35, 0, 0.06, 1.1, 3.0, CF);                        // firewall
+    // The wall behind the seats, with an opening behind the left seat's head pad (lift the pad
+    // out and you see the fuel tank's level through it)
+    var OZ0 = -1.06, OZ1 = -0.5, OY0 = 0.3, OY1 = 1.05;
+    function wallPart(y0, y1, z0, z1) {          // a fine grid both sides, so the clip to the body keeps it
+      [-0.86, -0.94].forEach(function (x) {
+        b.surf(14, 14, function (u, v) { return [x, lerp(y0, y1, u), lerp(z0, z1, v)]; }, BH);
+      });
+    }
+    wallPart(-1.9, OY0, -1.45, 1.45); wallPart(OY1, 1.7, -1.45, 1.45);
+    wallPart(OY0, OY1, -1.45, OZ0); wallPart(OY0, OY1, OZ1, 1.45);
+    [[OZ0, OZ1, OY0, OY0], [OZ0, OZ1, OY1, OY1]].forEach(function (e) {                  // its trim
+      b.box(-0.85, e[2], (e[0] + e[1]) / 2, 0.03, 0.03, e[1] - e[0] + 0.03, BLK);
+    });
+    [OZ0, OZ1].forEach(function (zz) { b.box(-0.85, (OY0 + OY1) / 2, zz, 0.03, OY1 - OY0, 0.03, BLK); });
+    // Fuel tank: milky see-through plastic, the fuel showing blue up to its level, with the level
+    // marks and a red full line on the front where you look in
+    var TANK = hex("#e7e2d2"), FUEL = hex("#6f9fd0"), LVL = 0.62;
+    [-1.0, -1.06].forEach(function (x) {                                                    // (a fine grid, see wallPart)
+      b.surf(16, 24, function (u, v) { return [x, lerp(-0.9, 1.3, u), lerp(-1.35, 1.35, v)]; }, TANK);
+    });
+    b.box(-1.0, lerp(-0.9, LVL, 0.5), 0, 0.012, LVL + 0.9, 2.6, FUEL);                     // fuel seen through the front
+    b.box(-0.995, LVL, 0, 0.012, 0.012, 2.6, hex("#2f5f94"));                              // the fuel's top
+    for (var mk = 0; mk <= 7; mk++) {                                                       // level marks
+      var my = 0.36 + mk * 0.09;
+      b.box(-0.99, my, -0.6, 0.01, 0.016, mk % 2 ? 0.1 : 0.2, hex("#2a2c30"));
+    }
+    b.box(-0.99, lerp(0.36, 0.99, 0.5), -0.6, 0.01, 0.63, 0.016, hex("#2a2c30"));          // their scale line
+    b.box(-0.99, 1.0, -0.78, 0.01, 0.02, 0.36, hex("#c8202a"));                            // full
+    // Filler hose up to the cap on the left, and the fuel line out of the bottom, forward
+    b.rod([-1.7, 0.9, -0.5], [-2.2, 0.85, -0.5], 0.06, BLK);
+    b.rod([-1.1, -0.85, 0.3], [-0.2, -1.7, 0.3], 0.025, BLK);
+    // Dark footwells either side of the console (carbon), where the pedals are
+    b.box(3.35, -1.75, 0, 1.9, 0.04, 2.9, CF);
+    // Center console: a light grey tunnel between the seats, the switch panel's carbon mount, and its top
+    b.box(1.55, -1.72, 0, 2.2, 0.36, 0.62, CON);
+    b.box(1.55, -1.535, 0, 2.18, 0.012, 0.6, hex("#c4c8cc"));                     // its top, a shade darker
+    slab(b, [2.66, -1.55], [2.86, -0.9], 0, 0.44, 0.1, CF);
+    // Throttle (right side of the console, at the foot of the switch panel): a round silver
+    // quadrant plate on a black base, the silver lever out of it at an angle, a black T knob
+    var TP = [2.3, -1.46, 0.2];
+    b.box(TP[0], -1.5, TP[2] - 0.02, 0.3, 0.07, 0.1, BLK);
+    [TP[2] - 0.035, TP[2] + 0.035].forEach(function (zq) {
+      disc(b, [TP[0], TP[1], zq], [0, 0, 1], 0.1, MET); disc(b, [TP[0], TP[1], zq], [0, 0, -1], 0.1, MET);
+    });
+    b.rod([TP[0], TP[1], TP[2] - 0.05], [TP[0], TP[1], TP[2] + 0.05], 0.025, hex("#8e9399"));        // pivot
+    var TK = [2.06, -1.17];
+    b.rod([TP[0], TP[1], TP[2]], [TK[0], TK[1], TP[2]], 0.018, MET);                            // lever
+    b.rod([TK[0], TK[1], TP[2] - 0.11], [TK[0], TK[1], TP[2] + 0.06], 0.045, BLK);               // T knob, across
+    ellipsoid(b, [TK[0], TK[1], TP[2] - 0.11], 0.045, 0.045, 0.025, BLK);
+    ellipsoid(b, [TK[0], TK[1], TP[2] + 0.06], 0.045, 0.045, 0.025, BLK);
+    // Throttle friction: a silver collar with a small black wheel on the quadrant's inner side
+    b.rod([TP[0] + 0.05, TP[1] - 0.03, TP[2] - 0.12], [TP[0] + 0.05, TP[1] - 0.03, TP[2] - 0.05], 0.02, MET);
+    b.rod([TP[0] + 0.05, TP[1] - 0.03, TP[2] - 0.15], [TP[0] + 0.05, TP[1] - 0.03, TP[2] - 0.12], 0.04, BLK);
+    // Choke: a short silver lever with a round black knob, beside the throttle
+    var CK = [2.36, -1.52, 0.0];
+    b.box(CK[0], CK[1], CK[2], 0.12, 0.04, 0.06, BLK);
+    b.rod([CK[0], CK[1] + 0.02, CK[2]], [CK[0] - 0.08, CK[1] + 0.17, CK[2]], 0.012, MET);
+    ellipsoid(b, [CK[0] - 0.08, CK[1] + 0.19, CK[2]], 0.035, 0.035, 0.035, BLK);
+    // A small green button further back on the console
+    b.box(1.95, -1.52, 0.2, 0.07, 0.02, 0.07, BLK);
+    b.box(1.95, -1.5, 0.2, 0.045, 0.03, 0.045, hex("#2fbf4a"));
+    // Wheel brake lever on its carbon plate between the seats (pull up and back to brake)
+    b.box(1.25, -1.535, -0.12, 0.55, 0.02, 0.3, CF);
+    b.box(1.38, -1.5, -0.12, 0.14, 0.06, 0.08, BLK);
+    slab(b, [1.42, -1.48], [1.02, -1.4], -0.12, 0.06, 0.035, MET);
+    b.rod([1.08, -1.405, -0.12], [0.9, -1.39, -0.12], 0.032, BLK);                               // its grip
+    b.rod([1.3, -1.46, -0.12], [1.3, -1.38, -0.12], 0.012, MET);                                  // the lock button
+    ellipsoid(b, [1.3, -1.37, -0.12], 0.02, 0.012, 0.02, hex("#c8202a"));
+    // Control sticks: a black ribbed grip on a straight shaft out of a black leather boot
+    [-1, 1].forEach(function (sd) {
+      var z = sd * 0.78;
+      b.surf(12, 16, function (u, v) {                                    // the boot, wrinkled
+        var a = v * Math.PI * 2, r = lerp(0.18, 0.04, Math.pow(u, 0.7)) * (1 + 0.07 * Math.sin(u * 34));
+        return [lerp(2.02, 1.98, u) + r * Math.cos(a), lerp(-1.88, -1.48, u), z + r * Math.sin(a)];
+      }, BOOT);
+      b.rod([1.98, -1.52, z], [1.9, -1.0, z], 0.022, hex("#2a2c2f"));                   // shaft
+      var G0 = [1.9, -1.0], G1 = [1.86, -0.6];
+      b.surf(10, 18, function (u, v) {                                    // the grip, fatter in the hand, ribbed
+        var a = v * Math.PI * 2, r = (0.04 + 0.022 * Math.sin(Math.PI * Math.min(1, u * 1.15))) * (1 - 0.06 * (Math.floor(u * 14) % 2));
+        return [lerp(G0[0], G1[0], u) + r * Math.cos(a), lerp(G0[1], G1[1], u), z + r * Math.sin(a)];
+      }, BELT);
+      ellipsoid(b, [G1[0], G1[1], z], 0.045, 0.03, 0.045, BELT);                         // its top
+      b.rod([G1[0] - 0.035, G1[1] - 0.05, z], [G1[0] - 0.05, G1[1] - 0.04, z], 0.012, hex("#c8202a"));   // the push-to-talk button
+    });
+    // Rudder pedals: a pair for each seat, either side of the console, in the dark footwell. Each
+    // pedal is a silver tube frame hung on a pivot at the floor, with a lower rung and a toe-brake
+    // bar across the top, and a strut from its top forward to the brake cylinder at the firewall.
+    var SIL = hex("#cfd3d8"), CYL = hex("#6f747a");
+    [-1, 1].forEach(function (sd) {
+      b.rod([3.62, -1.82, sd * 0.42], [3.62, -1.82, sd * 1.25], 0.03, SIL);                   // its cross tube
+    });
+    [-1.02, -0.55, 0.55, 1.02].forEach(function (z) {
+      var foot = [3.55, -1.82], top = [3.2, -1.16], W = 0.1;
+      [-W, W].forEach(function (dz) { b.rod([foot[0], foot[1], z + dz], [top[0], top[1], z + dz], 0.017, SIL); });   // the two arms
+      b.rod([top[0], top[1], z - W - 0.02], [top[0], top[1], z + W + 0.02], 0.022, SIL);         // toe-brake bar
+      var mid = vlerp2(foot, top, 0.45);
+      b.rod([mid[0], mid[1], z - W], [mid[0], mid[1], z + W], 0.016, SIL);                     // lower rung
+      slab(b, vlerp2(foot, top, 0.5), vlerp2(foot, top, 0.92), z, 2 * W, 0.012, hex("#3f4348"));   // the pedal plate
+      b.rod([top[0] + 0.02, top[1], z], [3.95, -1.3, z], 0.013, SIL);                           // strut forward
+      b.rod([3.95, -1.3, z], [4.3, -1.3, z], 0.03, CYL);                                        // brake cylinder
+      ellipsoid(b, [foot[0], foot[1], z], 0.035, 0.035, 0.035, CYL);                            // pivot
+    });
+    // Seats, like the photo of the cabin: cream shells with charcoal middle panels and a thin red
+    // pinstripe, a tall reclined back with the headrest built into its top, a 4-point harness
+    var CHAR = hex("#3b3d40"), PIN = hex("#b3262b"), CREAM = hex("#d9d1bd");
+    function off(p, f, d) { return [p[0] + f[0] * d, p[1] + f[1] * d]; }
+    [-1, 1].forEach(function (sd) {
+      var z = sd * 0.78;
+      // Cushion: line along its middle from front to back, "up" = its top face
+      var C0 = [1.2, -1.66], C1 = [0.15, -1.7], cu = [-0.04 / 1.05, 1];
+      slab(b, C0, C1, z, 1.0, 0.18, CREAM);
+      slab(b, off(vlerp2(C0, C1, 0.06), cu, 0.095), off(vlerp2(C0, C1, 0.9), cu, 0.095), z, 0.52, 0.03, CHAR);
+      slab(b, off(vlerp2(C0, C1, 0.08), cu, 0.112), off(vlerp2(C0, C1, 0.88), cu, 0.112), z, 0.022, 0.01, PIN);
+      // Back: from the back of the cushion up to the headrest; f = its front face
+      var B0 = [0.15, -1.6], B1 = [-0.62, 1.0], L = Math.sqrt(0.77 * 0.77 + 2.6 * 2.6), f = [2.6 / L, 0.77 / L];
+      var top = sd < 0 ? HEAD : b;               // the left seat's head pad comes out (fuel check)
+      slab(b, B0, vlerp2(B0, B1, 0.76), z, 1.0, 0.2, CREAM);
+      slab(top, vlerp2(B0, B1, 0.76), B1, z, 1.0, 0.2, CREAM);
+      slab(b, off(vlerp2(B0, B1, 0.06), f, 0.11), off(vlerp2(B0, B1, 0.74), f, 0.11), z, 0.52, 0.03, CHAR);
+      slab(b, off(vlerp2(B0, B1, 0.08), f, 0.127), off(vlerp2(B0, B1, 0.72), f, 0.127), z, 0.022, 0.01, PIN);
+      slab(top, off(vlerp2(B0, B1, 0.79), f, 0.11), off(vlerp2(B0, B1, 0.99), f, 0.11), z, 0.56, 0.03, CHAR);   // headrest panel
+      slab(top, off(vlerp2(B0, B1, 0.82), f, 0.14), off(vlerp2(B0, B1, 0.96), f, 0.14), z, 0.32, 0.05, CREAM);  // and its pad
+      // Side bolsters, cream like the shell
+      [-1, 1].forEach(function (s2) {
+        slab(b, [1.15, -1.58], [0.2, -1.62], z + s2 * 0.47, 0.1, 0.17, CREAM);
+        slab(b, [0.12, -1.48], [-0.5, 0.55], z + s2 * 0.47, 0.1, 0.26, CREAM);
+      });
+      // Harness: shoulder straps through the slots by the headrest and down the back, lap belts
+      // from the hips, all into a round buckle on the lap
+      [-0.15, 0.15].forEach(function (dz) {
+        slab(b, off(vlerp2(B0, B1, 0.78), f, 0.135), off(vlerp2(B0, B1, 0.12), f, 0.135), z + dz, 0.085, 0.015, BELT);
+        slab(b, off(vlerp2(B0, B1, 0.12), f, 0.135), [0.55, -1.47], z + dz * 0.4, 0.085, 0.015, BELT);
+        b.box(off(vlerp2(B0, B1, 0.78), f, 0.12)[0], off(vlerp2(B0, B1, 0.78), f, 0.12)[1], z + dz, 0.05, 0.03, 0.11, BLK);  // strap slot
+      });
+      [-1, 1].forEach(function (s2) {                                // lap belts, from each hip to the buckle
+        var h = [0.2, -1.5, z + s2 * 0.42], k = [0.55, -1.47, z + s2 * 0.05], d = vsub(k, h), L2 = Math.hypot(d[0], d[2]),
+          q = [-d[2] / L2 * 0.045, 0, d[0] / L2 * 0.045];
+        b.quad([h[0] + q[0], h[1], h[2] + q[2]], [k[0] + q[0], k[1], k[2] + q[2]], [k[0] - q[0], k[1], k[2] - q[2]], [h[0] - q[0], h[1], h[2] - q[2]], [0, 1, 0], BELT);
+      });
+      b.box(0.58, -1.47, z, 0.11, 0.05, 0.11, BLK);                   // buckle
+      disc(b, [0.58, -1.443, z], [0, 1, 0], 0.035, MET);
+    });
+    // A black storage pocket between the seats
+    b.box(0.05, -1.3, 0, 0.42, 0.42, 0.16, BLK);
+    // Overhead, behind your head: the wing's carry-through box across the cabin, a tube under it
+    // and wiring along it
+    b.box(-0.35, 1.45, 0, 0.8, 0.3, 3.1, hex("#454b3d"));
+    b.rod([-0.05, 1.27, -1.45], [-0.05, 1.27, 1.45], 0.028, MET);
+    [[-0.5, 1.29, hex("#7a2a2a")], [-0.4, 1.285, BLK], [-0.28, 1.29, hex("#5a3d6e")]].forEach(function (w) {
+      b.rod([w[0], w[1], -1.3], [w[0], w[1], 1.3], 0.012, w[2]);
+    });
+    // The parachute (BPRS) handle, overhead between the seats: a red T-handle on its bracket, the
+    // safety pin through it and the red "remove before flight" tag hanging off the pin
+    var BR = hex("#c8202a");
+    b.box(0.02, 1.25, 0, 0.16, 0.06, 0.12, BLK);                               // bracket
+    b.rod([0.02, 1.22, 0], [0.06, 1.06, 0], 0.022, BR);                         // handle shaft
+    b.rod([0.06, 1.05, -0.1], [0.06, 1.05, 0.1], 0.028, BR);                    // the T
+    b.rod([0.02, 1.18, -0.07], [0.02, 1.18, 0.07], 0.008, MET);                 // safety pin
+    torus3(b, [0.02, 1.18, 0.085], 0.025, 0.006, MET);
+    slab(b, [0.02, 1.15], [0.03, 0.86], 0.1, 0.055, 0.006, BR);                 // the tag
+    slab(b, [0.022, 1.06], [0.026, 0.95], 0.1, 0.035, 0.008, hex("#f2f2f2"));    // (its white lettering)
+    // A small switch plate beside it
+    b.box(0.0, 1.27, 0.3, 0.14, 0.03, 0.16, hex("#9aa0a6"));
+    [[-0.035, 0.27], [0.035, 0.27], [-0.035, 0.33], [0.035, 0.33]].forEach(function (q) {
+      b.rod([q[0], 1.255, q[1]], [q[0], 1.22, q[1]], 0.007, MET);
+    });
+    // Compass, on top of the glareshield in the middle
+    b.box(3.4, 0.27, 0, 0.22, 0.2, 0.26, BLK);
+    b.box(3.29, 0.27, 0, 0.01, 0.1, 0.16, hex("#e9e3cf"));
+    return b;
+  }
+
   function wingOnlyModel() {
     var b = new Builder();
     fixedSurface(b, AW, 36, 12, hex("#f4f6f8"));
@@ -648,10 +2578,20 @@
   // feet out from the middle; height y0 + rise * as; tt = thickness; tip = rounding at the end;
   // camber; hinge = where the moving part starts (0 to 1 of the chord); inner..outer = where it
   // reaches along the span.
-  var AW = { span: 17.1, le: function (as) { return 3.0 - 0.15 * as / 17.1; }, c: function (as) { return lerp(4.3, 2.9, as / 17.1); },
-             y0: 1.8, rise: 0.035, tt: 0.15, tip: 0.7, camber: 1, hinge: 0.74, inner: 0.9, outer: 16.3 };
-  var AT = { span: 4.2, le: function (as) { return -9.85 - 0.25 * as / 4.2; }, c: function (as) { return lerp(2.5, 1.8, as / 4.2); },
-             y0: 4.2, rise: 0, tt: 0.11, tip: 0.4, camber: 0, hinge: 0.62, inner: 0.15, outer: 3.6 };
+  // (Measured off the handbook's three-view: the wing's inner half is straight, 3.1 ft front to
+  // back, then it narrows with its front edge curving back; wing area 99.9 sq ft, tailplane 11.6.)
+  function wingTaper(as) { return Math.pow(Math.max(0, as - 9.8) / 6.65, 1.25); }
+  var AW = { span: 17.2, le: function (as) { return 2.09 - 0.53 * wingTaper(as); }, c: function (as) { return 3.13 - 0.72 * wingTaper(as); },
+             y0: 1.62, rise: 0.035, tt: 0.15, tip: 0.85, camber: 1, hinge: 0.8, inner: 1.55, outer: 16.3 };
+  var AT = { span: 3.65, le: function (as) { return -11.62 - 0.155 * as; }, c: function (as) { return 2.02 - 0.242 * as; },
+             y0: 3.55, rise: 0, tt: 0.11, tip: 0.5, camber: 0, hinge: 0.62, inner: 0.15, outer: 3.1 };
+  // The fin and rudder: y0 (inside the boom) to y1, its chord and front edge at each, and where the
+  // rudder starts (0 to 1 of the chord). finSide: a point on its side at height y, xa back.
+  var FIN = { y0: -0.15, y1: 3.56, c0: 3.15, c1: 1.88, l0: -10.76, l1: -11.9, h0: 0.54, h1: 0.65 };
+  function finSide(y, xa) {
+    var u = (y - FIN.y0) / (FIN.y1 - FIN.y0), c = lerp(FIN.c0, FIN.c1, u), le = lerp(FIN.l0, FIN.l1, u);
+    return { x: le - xa * c, z: foilThick(xa) * 0.12 * c, hinge: lerp(FIN.h0, FIN.h1, u) };
+  }
   // The cross-section at s (feet from the middle, minus = left), v round it (0 to 1), from the
   // leading edge back to `to` of the chord (1 = all of it, F.hinge = up to the moving part).
   function section(F, s, v, to) {
@@ -695,7 +2635,15 @@
     var s0 = sd * (F.inner + 0.05), s1 = sd * (F.outer - 0.05);
     b.surf(20, NV, function (u, v) { return pt(lerp(s0, s1, u), v); }, col);
     capEnd(b, ringAt(NV, function (v) { return pt(s0, v); }), col, -sd);
-    capEnd(b, ringAt(NV, function (v) { return pt(s1, v); }), col, sd);
+    if (F === AW) {
+      // The flaperon's outer end, by the wingtip: a dark end rib with a drain hole ringed in red.
+      // It's hidden behind the wingtip until the flaperon goes down.
+      capEnd(b, ringAt(NV, function (v) { return pt(s1, v); }), hex("#3b3f44"), sd);
+      var as1 = Math.abs(s1), c1 = F.c(as1), xa = h + 0.6 * (1 - h),
+        dp = [F.le(as1) - xa * c1, F.y0 + F.rise * as1 + 0.03 * c1 * 4 * xa * (1 - xa) * F.camber, s1 + sd * 0.004];
+      disc(b, dp, [0, 0, sd], 0.045, hex("#c8262b"));
+      disc(b, [dp[0], dp[1], dp[2] + sd * 0.002], [0, 0, sd], 0.02, hex("#0b0c0d"));
+    } else capEnd(b, ringAt(NV, function (v) { return pt(s1, v); }), col, sd);
     var axis = norm3(vsub(hingeAt(s1), hingeAt(s0)));
     if (axis[2] < 0) axis = [-axis[0], -axis[1], -axis[2]];
     return { b: b, p: hingeAt(s0), axis: axis };
@@ -718,7 +2666,7 @@
   var FLAP_DEG = [0, 15, 25];
 
   // The Alpha's two-blade propeller, and the see-through disc it makes when it spins fast.
-  var PROP_HUB = [6.95, -0.8, 0];
+  var PROP_HUB = [6.65, -0.52, 0];
   // A two-blade propeller for Builder.surf, centered at o, turning round the X axis. u goes from
   // one blade tip to the other, v round the blade. Narrow at the hub, widest a third of the way
   // out, rounded tips, and twisted like a real propeller.
@@ -733,11 +2681,11 @@
   }
   function propBlade() {
     var b = new Builder();
-    b.surf(40, 16, bladeSurf(2.7, [0, 0, 0]), hex("#1b2a4a"));
+    b.surf(40, 16, bladeSurf(2.7, [0, 0, 0]), hex("#2a2d31"));
     return b;
   }
   function propDisc() {
-    var b = new Builder(), c = hex("#3b4047"), n = [1, 0, 0], R = 2.75, N = 32;
+    var b = new Builder(), c = hex("#4a4e54"), n = [1, 0, 0], R = 2.75, N = 32;
     for (var i = 0; i < N; i++) {
       var a0 = i / N * Math.PI * 2, a1 = (i + 1) / N * Math.PI * 2;
       b.v([0, 0, 0], n, c); b.v([0, Math.cos(a0) * R, Math.sin(a0) * R], n, c); b.v([0, Math.cos(a1) * R, Math.sin(a1) * R], n, c);
@@ -1613,9 +3561,18 @@
     var airport = new Builder(); airport.grid(AP.x0, AP.x1, AP.z0, AP.z1, 40, 20, 0);
     M.fields = mesh(fields); M.airport = mesh(airport);
     M.rwy = []; for (var ri = 0; ri < RWY_PARTS; ri++) M.rwy.push(mesh(runwayPartModel(ri)));
-    M.stat = mesh(staticModel()); M.signs = mesh(signModel()); M.fence = mesh(fenceMeshModel()); M.reg = mesh(regDecalModel()); M.quarry = mesh(quarryModel());
-    M.alpha = mesh(alphaModel()); M.cessna = mesh(cessnaModel());
+    M.stat = mesh(staticModel()); M.signs = mesh(signModel()); M.fence = mesh(fenceMeshModel()); M.reg = mesh(regDecalModel()); M.logo = mesh(logoDecalModel()); M.quarry = mesh(quarryModel());
+    M.alpha = mesh(alphaModel()); M.roofStick = mesh(roofStickers()); M.fuelSign = mesh(fuelSignModel()); M.cessna = mesh(cessnaModel());
     M.wingOnly = mesh(wingOnlyModel()); M.cabin = mesh(cabinModel());
+    M.cockpit = mesh(insideBody(cockpitModel())); M.headrest = mesh(HEAD); M.panel = mesh(panelModel()); M.screensOff = mesh(SCREENS_OFF);
+    M.doorway = { L: mesh(DOORWAY.L), R: mesh(DOORWAY.R) };
+    M.glass = mesh(GLASS.body); M.lining = mesh(GLASS.lining);
+    M.doors = {};
+    [["L", -1], ["R", 1]].forEach(function (dd) {
+      var D = doorParts(dd[1]);
+      M.doors[dd[0]] = { lv: D.levels.map(function (L) { return { m: mesh(L.b), hm: mesh(L.hb), g: mesh(L.g), lin: mesh(L.lin) }; }),
+                         H: D.H, HH: D.HH, sign: D.sign, open: D.open };
+    });
     // Your Alpha's moving parts: the two flaperons and the two halves of the elevator.
     M.moving = [];
     [[AW, "wing"], [AT, "tail"]].forEach(function (f) {
@@ -1624,6 +3581,28 @@
         M.moving.push({ m: mesh(part.b), H: part, kind: f[1], sd: sd });
       });
     });
+    M.brake = { L: mesh(BRAKE.L), R: mesh(BRAKE.R) };
+    M.oil = { flap: mesh(OIL.flap), stick: mesh(OIL.stick) };
+    // The lights lit: the lamp glowing in its lens, a soft halo round it, and the white strobe
+    M.nav = navLights().map(function (L) {
+      var g = new Builder(), h = new Builder(), w = new Builder(), col = L.on;
+      ellipsoid(g, L.c, L.r[0] * 1.06, L.r[1] * 1.12, L.r[2] * 1.08, col);
+      ellipsoid(h, L.c, 0.5, 0.42, 0.46, col);
+      ellipsoid(h, L.c, 0.85, 0.7, 0.78, col);
+      ellipsoid(w, L.c, 0.75, 0.65, 0.7, [1, 1, 1]);
+      ellipsoid(w, L.c, 1.3, 1.1, 1.2, [1, 1, 1]);
+      return { glow: mesh(g), halo: mesh(h), flash: mesh(w) };
+    });
+    // The landing light lit: its four LEDs bright, with a soft glow in front
+    (function () {
+      var g = new Builder(), h = new Builder(), WL = [1, 1, 0.94];
+      [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(function (q) {
+        ellipsoid(g, [LAND[0], LAND[1] + q[0] * 0.037, LAND[2] + q[1] * 0.037], 0.012, 0.03, 0.03, WL);
+      });
+      ellipsoid(h, [LAND[0] + 0.12, LAND[1], LAND[2]], 0.25, 0.22, 0.22, WL);
+      ellipsoid(h, [LAND[0] + 0.3, LAND[1], LAND[2]], 0.55, 0.42, 0.42, WL);
+      M.land = { glow: mesh(g), halo: mesh(h) };
+    })();
     M.blade = mesh(propBlade()); M.disc = mesh(propDisc());
     M.sky = mesh(skyModel());
 
@@ -1647,6 +3626,8 @@
     T.sign = texture(signCanvas());
     T.fence = texture(fenceCanvas(), true);
     T.reg = texture(regCanvas("")); T.regTail = "";
+    T.logo = texture(logoCanvas()); T.fuelSign = texture(fuelSignCanvas()); T.roofStick = texture(roofStickersCanvas());
+    T.panel = texture(panelCanvas());
     T.rwy = []; for (ri = 0; ri < RWY_PARTS; ri++) T.rwy.push(texture(runwayCanvas(ri)));
     // The ground's fine texture lives on its own texture unit (1), so it can sit under any picture.
     gl.activeTexture(gl.TEXTURE1);
@@ -1657,6 +3638,14 @@
     return true;
   }
 
+  // Black over the screens while they're off, thinning as they come up
+  function screensDark(mat) {
+    var a = 1 - screensOn();
+    if (a <= 0.001) return;
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    draw(M.screensOff, mat, { unlit: true, tint: [1, 1, 1, a] });
+    gl.disable(gl.BLEND); gl.depthMask(true);
+  }
   function draw(m, model, opts) {
     opts = opts || {};
     gl.bindBuffer(gl.ARRAY_BUFFER, m.buf);
@@ -1680,7 +3669,7 @@
 
   /* ---------------- the scene ---------------- */
 
-  var el = null, canvas, labelsEl;
+  var el = null, canvas, labelsEl, hintEl, resetBtn, fullBtn;
   var st = null;
   var raf = 0, lastT = 0;
 
@@ -1688,9 +3677,22 @@
     el = document.getElementById("scene");
     if (!el) return false;
     el.innerHTML = '<div class="scene-box"><canvas class="scene-canvas" aria-hidden="true"></canvas>' +
-      '<div class="scene-labels" aria-hidden="true"></div></div>';
+      '<div class="scene-labels" aria-hidden="true"></div>' +
+      '<div class="scene-hint" aria-hidden="true">Drag to look around · pinch or scroll to zoom</div>' +
+      '<button class="scene-reset" type="button" hidden>↺ Reset view</button>' +
+      '<button class="scene-full-btn" type="button" aria-label="Full screen">⛶ Full screen</button></div>';
     canvas = el.querySelector("canvas");
     labelsEl = el.querySelector(".scene-labels");
+    hintEl = el.querySelector(".scene-hint");
+    resetBtn = el.querySelector(".scene-reset");
+    resetBtn.addEventListener("click", resetView);
+    fullBtn = el.querySelector(".scene-full-btn");
+    fullBtn.addEventListener("click", function () { fullScreen(!document.body.classList.contains("scene-full")); });
+    // Leaving the browser's own full screen (Esc, or the back gesture) leaves ours too.
+    document.addEventListener("fullscreenchange", function () {
+      if (!document.fullscreenElement && document.body.classList.contains("scene-full")) fullScreen(false);
+    });
+    lookControls();
     try {
       if (!initGL(canvas)) glFailed = true;
     } catch (e) {
@@ -1701,12 +3703,26 @@
     return true;
   }
 
+  // The view fills the whole window while you fly, with the steps (#app) in a panel on top of it.
+  // st.clear is the part of the view the panel and the top buttons leave clear (px): the camera is
+  // aimed so that what it looks at sits in the middle of that part, not behind the panel.
+  var BAR_H = 52;                                   // the Quit / sound row at the top
   function measure() {
     var r = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(dpr, Math.sqrt(5e6 / Math.max(1, r.width * r.height)));      // (a limit for huge screens)
+    var cl = { x: 0, y: 0, w: r.width || 1, h: r.height || 1 }, app = document.getElementById("app");
+    if (app && !document.body.classList.contains("scene-full")) {
+      var a = app.getBoundingClientRect();
+      if (a.left > r.width * 0.45) cl.w = a.left;                               // panel down the right side
+      else if (a.top > 150) { cl.y = BAR_H; cl.h = a.top - BAR_H; }             // panel along the bottom
+    }
+    st.clear = cl;
+    el.style.setProperty("--clear-r", Math.round(r.width - cl.x - cl.w) + "px");
+    el.style.setProperty("--clear-b", Math.round(r.height - cl.y - cl.h) + "px");
     canvas.width = Math.max(1, Math.round(r.width * dpr));
     canvas.height = Math.max(1, Math.round(r.height * dpr));
     st.cssW = r.width || 1; st.cssH = r.height || 1;
-    st.aspect = st.cssW / st.cssH;
+    st.aspect = cl.w / cl.h;
   }
 
   // Start a new flight. opts: { runway: {id, dir, hdg}, trafficAhead: "3000, 9000", at: "hold-short" }
@@ -1740,7 +3756,12 @@
     var rw = runwaySetup(r, traffic.length ? EXTEND : 0), hs = rw.hs;
 
     st = { routes: {}, names: {}, queue: [], anim: null, ref: null,
-           pos: { x: 0, y: 0, alt: 0, s: null, hdg: 0 }, att: null, cam: null, rwyTraffic: false };
+           pos: { x: 0, y: 0, alt: 0, s: null, hdg: 0 }, att: null, cam: null, zoom: 1, zoomWant: 1, rwyTraffic: false,
+           doors: { L: { handle: 0, open: 0, want: { handle: 0, open: 0 } }, R: { handle: 0, open: 0, want: { handle: 0, open: 0 } },
+                    P: { handle: 1, open: 0, want: { handle: 1, open: 0 } }, B: { handle: 1, open: 0, want: { handle: 1, open: 0 } },
+                    N: { handle: 1, open: 0, want: { handle: 1, open: 0 } }, O: { handle: 1, open: 0, want: { handle: 1, open: 0 } }, D: { handle: 1, open: 0, want: { handle: 1, open: 0 } },
+                    F: { handle: 1, open: 0, want: { handle: 1, open: 0 } }, W: { handle: 1, open: 0, want: { handle: 1, open: 0 } },
+                    S: { handle: 1, open: 0, want: { handle: 1, open: 0 } }, E: { handle: 1, open: 0, want: { handle: 1, open: 0 } } } };
     Object.keys(ROUTES).forEach(function (key) {
       var R = buildRoute(ROUTES[key], rw);
       st.routes[key] = R;
@@ -1774,6 +3795,9 @@
     st.marksOn = LANDMARKS.map(function (m) { return String(r.id) === m.rwy && r.dir === m.dir; });
 
     el.hidden = false;
+    canvas.style.touchAction = "";
+    hintEl.classList.remove("on");
+    resetBtn.hidden = true;
     document.body.classList.add("flying");
     measure();
     place(opts.at || "hold-short");
@@ -1802,6 +3826,232 @@
     st.propAng = st.propAng || 0;
     st.att = null;
     st.cam = null;
+    kick();
+  }
+
+  // Looking around in the walk-around: drag on the view to walk round the airplane (in the
+  // cockpit, to turn your head), pinch or scroll to step closer or further back. "Reset view"
+  // goes back to the step's own spot; the next step that moves the camera does too.
+  var D2R = Math.PI / 180;
+  function freeOn() { return !!(st && st.walkCam && st.walkWant && el && !el.hidden); }
+  function freeSpot() {                       // the spot being steered: a copy of the step's
+    var w = st.walkWant;
+    if (!st.free) {
+      st.free = true;
+      st.walkWant = w = { ang: w.ang, dist: w.dist, up: w.up, aim: w.aim.slice() };
+      resetBtn.hidden = false;
+      hintEl.classList.remove("on");
+    }
+    return w;
+  }
+  function orbit(dx, dy) {
+    var w = freeSpot(), wc = st.walkCam;
+    if (wc.dist < 2.2) {                      // in the cockpit: look around from your seat
+      turnHead(w, -dx * 0.006 / st.zoom, dy * 0.006 / st.zoom);      // (finer when zoomed in)
+    } else {                                  // outside: walk round it, and up or down
+      w.ang -= dx * 0.4; w.up = clamp(w.up + dy * 0.05, 1, 20);
+      wc.ang = w.ang; wc.up = w.up;
+      w.aim = [-1.5, 0.3, 0];                 // (the view eases round to the airplane's middle)
+    }
+    kick();
+  }
+  // Turn your head in the cockpit: yaw to the right and pitch up, in radians.
+  function turnHead(w, dyaw, dpit) {
+    var e = [Math.cos(w.ang * D2R) * w.dist, w.up - GEAR, Math.sin(w.ang * D2R) * w.dist], a = vsub(w.aim, e),
+      yaw = Math.atan2(a[2], a[0]) + dyaw, h = Math.sqrt(a[0] * a[0] + a[2] * a[2]),
+      pit = clamp(Math.atan2(a[1], h) + dpit, -1.3, 1.1);
+    w.aim = [e[0] + Math.cos(yaw) * Math.cos(pit) * 3, e[1] + Math.sin(pit) * 3, e[2] + Math.sin(yaw) * Math.cos(pit) * 3];
+    st.walkCam.aim = w.aim.slice();
+  }
+  // Zooming slows down as you get close. Keep zooming in past the closest spot outside and you
+  // glide in through the canopy to sit between the seats. In there, zooming in magnifies what's
+  // under your pointer or fingers (px, py on the canvas), up to SEAT_ZOOM times; zoom all the way
+  // back out, and a bit more, to step back outside.
+  var ZOOM_MIN = 3.2, SEAT_ZOOM = 10, zoomPush = 0;
+  function zoomBy(f, px, py) {
+    var w = freeSpot(), wc = st.walkCam, lf = Math.log(f);
+    if (w.dist < 2.2) {                       // in the cockpit: magnify, or zoom out (enough) to climb out
+      if (lf < 0 || st.zoom > 1.001) {
+        var z0 = st.zoom, z1 = clamp(z0 / f, 1, SEAT_ZOOM), tn = Math.tan(viewFovy() / 2);
+        if (px !== undefined && wc.dist < 2.2) {       // keep the spot under the pointer where it is
+          var cl = st.clear, nx = ((px - cl.x) / cl.w * 2 - 1) * tn * st.aspect, ny = (1 - (py - cl.y) / cl.h * 2) * tn,
+            fl = Math.max(0.3, Math.sqrt(1 - Math.pow((w.aim[1] - (w.up - GEAR)) / 3.2, 2) || 0.09));
+          turnHead(w, (Math.atan(nx / z0) - Math.atan(nx / z1)) / fl, Math.atan(ny / z0) - Math.atan(ny / z1));
+        }
+        st.zoom = st.zoomWant = z1;
+        zoomPush = -0.2;                      // (so you don't shoot straight out of the cabin)
+        kick();
+        return;
+      }
+      zoomPush = lf > 0 ? zoomPush + lf : 0;
+      if (zoomPush > 0.25) {
+        zoomPush = 0;
+        st.walkWant = { ang: -60, dist: 6.5, up: 4.6, aim: [-0.5, 0.2, 0] };
+      }
+      kick();
+      return;
+    }
+    lf *= clamp((w.dist - 1.5) / 9, 0.25, 1);  // gentler the closer you are
+    var d = w.dist * Math.exp(lf);
+    if (d < ZOOM_MIN) {
+      zoomPush = lf < 0 ? zoomPush - lf : 0;
+      d = ZOOM_MIN;
+      if (zoomPush > 0.12) {                  // pushed on in: into the cabin, between the seats
+        zoomPush = 0;
+        var c = WALK.cockpit;
+        st.walkWant = { ang: c.ang, dist: c.dist, up: c.up, aim: c.aim.slice() };
+        kick();
+        return;
+      }
+    } else zoomPush = 0;
+    w.dist = clamp(d, ZOOM_MIN, 70); wc.dist = w.dist;
+    kick();
+  }
+  // Full screen: the 3D view fills the screen (and the browser goes full screen where it can,
+  // not on iPhones), so you can look round the airplane with more room.
+  function fullScreen(on) {
+    document.body.classList.toggle("scene-full", on);
+    fullBtn.textContent = on ? "✕ Exit full screen" : "⛶ Full screen";
+    var d = document, de = d.documentElement;
+    try {
+      if (on && de.requestFullscreen && !d.fullscreenElement) { var pr = de.requestFullscreen(); if (pr && pr.catch) pr.catch(function () {}); }
+      if (!on && d.fullscreenElement && d.exitFullscreen) { var px = d.exitFullscreen(); if (px && px.catch) px.catch(function () {}); }
+    } catch (e) { /* the CSS full screen still works */ }
+    if (st) { measure(); kick(); setTimeout(function () { if (st && !el.hidden) { measure(); kick(); } }, 300); }
+  }
+  function resetView() {
+    if (!st || !st.walkName) return;
+    st.free = false;
+    st.zoomWant = 1;
+    st.walkWant = WALK[st.walkName];
+    resetBtn.hidden = true;
+    kick();
+  }
+  function lookControls() {
+    var pts = {};
+    canvas.addEventListener("pointerdown", function (e) {
+      if (!freeOn()) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* fine without it */ }
+    });
+    canvas.addEventListener("pointermove", function (e) {
+      var p = pts[e.pointerId];
+      if (!p || !freeOn()) return;
+      var ids = Object.keys(pts);
+      if (ids.length >= 2) {                  // two fingers: pinch to zoom
+        var o = pts[ids[0] == e.pointerId ? ids[1] : ids[0]],
+          d0 = Math.sqrt(Math.pow(p.x - o.x, 2) + Math.pow(p.y - o.y, 2)),
+          d1 = Math.sqrt(Math.pow(e.clientX - o.x, 2) + Math.pow(e.clientY - o.y, 2));
+        if (d0 > 10 && d1 > 10) {
+          var cr = canvas.getBoundingClientRect();
+          zoomBy(d0 / d1, (e.clientX + o.x) / 2 - cr.left, (e.clientY + o.y) / 2 - cr.top);
+        }
+      } else {
+        orbit(e.clientX - p.x, e.clientY - p.y);
+      }
+      p.x = e.clientX; p.y = e.clientY;
+      e.preventDefault();
+    });
+    function lift(e) { delete pts[e.pointerId]; }
+    canvas.addEventListener("pointerup", lift);
+    canvas.addEventListener("pointercancel", lift);
+    canvas.addEventListener("wheel", function (e) {
+      if (!freeOn()) return;
+      e.preventDefault();
+      var cr = canvas.getBoundingClientRect();
+      zoomBy(Math.exp(e.deltaY * 0.0015), e.clientX - cr.left, e.clientY - cr.top);
+    }, { passive: false });
+    // Arrow keys: left/right walk round (in the cockpit, turn your head), up/down step closer
+    // or further back (into and out of the cockpit, as zooming does). Hold Shift with up/down
+    // to look higher or lower instead.
+    window.addEventListener("keydown", function (e) {
+      if (!freeOn() || e.altKey || e.ctrlKey || e.metaKey) return;
+      var t = e.target && e.target.tagName;
+      if (t === "INPUT" || t === "TEXTAREA" || t === "SELECT") return;
+      var k = e.key;
+      if (k === "ArrowLeft") orbit(-12, 0);
+      else if (k === "ArrowRight") orbit(12, 0);
+      else if (k === "ArrowUp") { if (e.shiftKey) orbit(0, -8); else zoomBy(0.9); }
+      else if (k === "ArrowDown") { if (e.shiftKey) orbit(0, 8); else zoomBy(1 / 0.9); }
+      else return;
+      e.preventDefault();
+    });
+  }
+
+  // Work the doors: want = { L: { handle, open }, R: {...} } (handle 1 = vertical, unlocked;
+  // open 1 = up on its pin). Opening turns the handle first, then lifts the door; closing lowers
+  // the door, then turns the handle. now = true puts them there at once (going back a step).
+  var HANDLE_S = 0.8, OPEN_S = 1.8, CLOSE_S = 1.5;
+  function doors(want, now) {
+    if (!st) return;
+    Object.keys(want).forEach(function (k) {
+      var D = st.doors[k];
+      if (!D) return;
+      if (k === "E" && want[k].open === 1 && D.want.open !== 1) st.powerAt = now ? null : performance.now() / 1000;
+      D.want = { handle: want[k].handle, open: want[k].open };
+      if (now) { D.handle = D.want.handle; D.open = D.want.open; }
+    });
+    kick();
+  }
+  // Are the navigation lights and strobes on? In the walk-around, from the lights check until the
+  // master goes off (door state N); in flight, whenever the engine's running.
+  // NAV_TEST: for testing, the lights are on (and flashing) from the start. Set to false so they
+  // only come on at the lights check.
+  var NAV_TEST = false;
+  // The panel's screens: in the walk-around they're off until the master and avionics go on
+  // (door state E), then stay dark about 3 seconds and fade up; in flight they're on.
+  var POWER_WAIT = 3, POWER_FADE = 1.5;
+  function screensOn() {
+    if (!st || !st.walkCam) return 1;
+    if (st.doors.E.want.open !== 1) return 0;
+    if (st.powerAt == null) return 1;
+    return clamp((performance.now() / 1000 - st.powerAt - POWER_WAIT) / POWER_FADE, 0, 1);
+  }
+  function navOn() { return !!st && (NAV_TEST || (st.walkCam ? st.doors.N.want.open === 1 : st.rpm > 0.05)); }
+  // Where the left seat's head pad is: in the seat (0), or lifted out and laid on the cushion (1).
+  function headMat() {
+    var t = ease(st.doors.P.open), c0 = [-0.43, 0.72, -0.78];
+    var d = [1.05 * t, -2.0 * t + 0.55 * Math.sin(Math.PI * t), 0];
+    var m = hingeTurn({ p: c0, axis: [0, 0, 1] }, -75 * t);
+    m[12] += d[0]; m[13] += d[1]; m[14] += d[2];
+    return m;
+  }
+  // One frame of the doors moving. Returns true while any of them is still moving.
+  function stepDoors(dt) {
+    var moving = false;
+    Object.keys(st.doors).forEach(function (k) {
+      var D = st.doors[k], w = D.want;
+      if (D.open < w.open) {
+        if (D.handle < 1) D.handle = Math.min(1, D.handle + dt / HANDLE_S);
+        else D.open = Math.min(w.open, D.open + dt / OPEN_S);
+      } else if (D.open > w.open) {
+        D.open = Math.max(w.open, D.open - dt / CLOSE_S);
+      } else if (D.handle !== w.handle) {
+        D.handle = D.handle < w.handle ? Math.min(w.handle, D.handle + dt / HANDLE_S) : Math.max(w.handle, D.handle - dt / HANDLE_S);
+      }
+      if (D.open !== w.open || D.handle !== w.handle) moving = true;
+    });
+    return moving;
+  }
+
+  // Preflight walk-around: walk the camera to one of the WALK spots round the parked airplane.
+  // The first call stops the engine and starts the walk from a look at the whole airplane.
+  function walk(name) {
+    var w = WALK[name];
+    if (!st || !el || el.hidden || !w) return;
+    if (!st.walkCam) {
+      var o = WALK.overview;
+      st.walkCam = { ang: o.ang, dist: o.dist, up: o.up, aim: o.aim.slice() };
+      st.rpm = st.pwrWant = 0;
+      canvas.style.touchAction = "none";            // drags on the view move the camera, not the page
+      hintEl.classList.add("on");
+      setTimeout(function () { hintEl.classList.remove("on"); }, 5000);
+    }
+    st.walkName = name;
+    st.free = false;
+    st.zoomWant = 1;
+    resetBtn.hidden = true;
+    st.walkWant = w;
     kick();
   }
 
@@ -1902,9 +4152,18 @@
 
   // Your moving parts, each turned about its hinge: the flaperons droop together as flaps and
   // move opposite ways as ailerons (right one up to roll right); the elevator goes up to raise the nose.
+  // Walk-around: F = flaperons lowered all the way (the drain hole in each one's outer end
+  // shows), W = flaperons moving up and down (the movement check). The ends' drain holes show
+  // whenever they're down.
+  var WALK_FLAP = 25, WIGGLE = { up: 18, down: 25, s: 2.6 };
+  function walkFlap() {
+    var D = st.doors, w = (Math.sin(performance.now() / 1000 * Math.PI * 2 / WIGGLE.s) + 1) / 2;
+    return WALK_FLAP * ease(D.F.open) + ease(D.W.open) * lerp(-WIGGLE.up, WIGGLE.down, w);
+  }
   function movingParts(mat) {
+    var wf = st.walkCam ? walkFlap() : 0;
     return M.moving.map(function (P) {
-      var deg = P.kind === "wing" ? (st.flap || 0) - P.sd * (st.ail || 0) : (st.elev || 0);
+      var deg = P.kind === "wing" ? (st.flap || 0) + wf - P.sd * (st.ail || 0) : (st.elev || 0);
       return { m: P.m, mat: mul(mat, hingeTurn(P.H, deg)) };
     });
   }
@@ -1917,6 +4176,7 @@
 
   function hide() {
     closeMap(true);
+    if (fullBtn && document.body.classList.contains("scene-full")) fullScreen(false);
     if (el) el.hidden = true;
     document.body.classList.remove("flying");
     if (raf) cancelAnimationFrame(raf);
@@ -2016,7 +4276,23 @@
     if (!c) c = st.cam = { hdg: camWant, tilt: tiltWant };
     c.hdg += angDiff(c.hdg, camWant) * k(looking ? 0.45 : 0.7);
     c.tilt += (tiltWant - c.tilt) * k(looking ? 0.45 : 0.7);
-    var settled = !moving && Math.abs(angDiff(c.hdg, camWant)) < 0.05 && Math.abs(tiltWant - c.tilt) < 0.05 && Math.abs(at.bank) < 0.05 &&
+    // The doors (walk-around), then the walk round the airplane toward the wanted spot (WALK).
+    var doorsMoving = stepDoors(dt);
+    var wc = st.walkCam, ww = st.walkWant, walkDone = !doorsMoving;
+    if (wc && ww && !doorsMoving) {
+      var kw = k(0.55);
+      wc.ang += angDiff(wc.ang, ww.ang) * kw;
+      wc.dist += (ww.dist - wc.dist) * kw;
+      wc.up += (ww.up - wc.up) * kw;
+      for (var wi = 0; wi < 3; wi++) wc.aim[wi] += (ww.aim[wi] - wc.aim[wi]) * kw;
+      walkDone = Math.abs(angDiff(wc.ang, ww.ang)) < 0.05 && Math.abs(ww.dist - wc.dist) < 0.01 && Math.abs(ww.up - wc.up) < 0.01 &&
+        Math.abs(ww.aim[0] - wc.aim[0]) + Math.abs(ww.aim[1] - wc.aim[1]) + Math.abs(ww.aim[2] - wc.aim[2]) < 0.01;
+    }
+    if (st.zoom !== st.zoomWant) {            // the cockpit zoom easing back out (a new step, Reset view)
+      st.zoom += (st.zoomWant - st.zoom) * k(0.3);
+      if (Math.abs(st.zoom - st.zoomWant) < 0.005) st.zoom = st.zoomWant; else walkDone = false;
+    }
+    var settled = walkDone && !moving && Math.abs(angDiff(c.hdg, camWant)) < 0.05 && Math.abs(tiltWant - c.tilt) < 0.05 && Math.abs(at.bank) < 0.05 &&
       Math.abs(angDiff(at.hdg, pos.hdg)) < 0.05;
     // Pilot's-eye view (POV_AT): in once you've stopped at one of those points, out when you go on.
     var povWant = 0;
@@ -2042,6 +4318,10 @@
     // The engine sound follows the same RPM (sound.js). Below 0.15 the engine has quit (windmilling or off).
     if (window.ChairFlyingSound) window.ChairFlyingSound.engine(st.rpm, st.pwrWant > 0.15);
     st.propAng =(st.propAng + (spinning ? (6 + 55 * st.rpm) * dt : 0)) % (Math.PI * 2);
+    // Walk-around, S: the propeller turned slowly by hand to look over both blades
+    var byHand = st.walkCam && !spinning && st.doors.S.open > 0;
+    if (byHand) st.propAng = (st.propAng + 1.1 * ease(st.doors.S.open) * dt) % (Math.PI * 2);
+    var so = screensOn(), walkMoving = !!st.walkCam && (byHand || st.doors.W.open > 0 || (so > 0 && so < 1) || (st.doors.E.want.open === 1 && st.powerAt != null && so === 0));
     var engineSettled = Math.abs(st.pwrWant - st.rpm) < 0.002;
     // Flaps: move toward the setting at about 15 degrees a second.
     var fd = st.flapWant - st.flap;
@@ -2055,9 +4335,14 @@
     }
     st.lastDraw = now;
     render(pos, at, c);
-    if (moving || !settled || !engineSettled || spinning) raf = requestAnimationFrame(frame);
+    if (moving || !settled || !engineSettled || spinning || navOn() || walkMoving) raf = requestAnimationFrame(frame);
   }
 
+  // The view's height as an angle: about 70 degrees across, whatever the shape of the box. (In
+  // flight a wide, low view keeps at least 52 degrees, so the tail doesn't drop off the bottom.)
+  function viewFovy() {
+    return clamp(2 * Math.atan(Math.tan(35 * Math.PI / 180) / st.aspect), (st.walkCam ? 35 : 52) * Math.PI / 180, 62 * Math.PI / 180);
+  }
   function render(pos, at, c) {
     var W = canvas.width, H = canvas.height;
     gl.viewport(0, 0, W, H);
@@ -2080,9 +4365,22 @@
       var e = pe * pe * (3 - 2 * pe);
       for (var ii = 0; ii < 3; ii++) { eye[ii] = lerp(eye[ii], ep[ii], e); look[ii] = lerp(look[ii], lp[ii], e); }
     }
-    // About 70 degrees across, whatever the shape of the box.
-    var fovy = clamp(2 * Math.atan(Math.tan(35 * Math.PI / 180) / st.aspect), 35 * Math.PI / 180, 62 * Math.PI / 180);
-    var VP = mul(perspective(fovy, st.aspect, inCab ? 0.25 : 2, 90000), lookAt(eye, look, [0, 1, 0]));
+    // The walk-around: standing beside the parked airplane, looking at the part being checked.
+    var wk = st.walkCam;
+    if (wk) {
+      var Mw = placeMatrix(pos.x, py, pos.y, at.hdg, at.pitch, at.bank), wa = wk.aim,
+        wy = (at.hdg + wk.ang) * Math.PI / 180;
+      eye = [pos.x + Math.cos(wy) * wk.dist, pos.alt + wk.up, pos.y + Math.sin(wy) * wk.dist];
+      look = [Mw[0] * wa[0] + Mw[4] * wa[1] + Mw[8] * wa[2] + Mw[12], Mw[1] * wa[0] + Mw[5] * wa[1] + Mw[9] * wa[2] + Mw[13],
+              Mw[2] * wa[0] + Mw[6] * wa[1] + Mw[10] * wa[2] + Mw[14]];
+    }
+    var fovy = 2 * Math.atan(Math.tan(viewFovy() / 2) / (wk ? st.zoom : 1));
+    var inside = !!(wk && wk.dist < 2.2);           // the walk-around camera has climbed into the cabin
+    // Worked out for the clear part of the view (st.clear), then spread out to the whole window.
+    var cl = st.clear, PM = perspective(fovy, st.aspect, inCab || wk ? (inside ? 0.1 : 0.25) : 2, 90000);
+    PM[0] *= cl.w / st.cssW; PM[5] *= cl.h / st.cssH;
+    PM[8] = 1 - (2 * cl.x + cl.w) / st.cssW; PM[9] = (2 * cl.y + cl.h) / st.cssH - 1;
+    var VP = mul(PM, lookAt(eye, look, [0, 1, 0]));
     gl.uniformMatrix4fv(U.uVP, false, VP);
     gl.uniform3f(U.uCam, eye[0], eye[1], eye[2]);
     gl.uniform2f(U.uDetO, Math.floor(eye[0] / 630) * 630, Math.floor(eye[2] / 630) * 630);   // keeps the ground texture's numbers small
@@ -2134,12 +4432,71 @@
     draw(M.stat, null);
     draw(M.quarry, null, { fogDist: QUARRY_FOG });
     draw(M.signs, null, { tex: T.sign, unlit: true });
+    var glassAt = [];
     planes.forEach(function (pl) {
       if (!pl) return;
-      if (pl.me && inCab) { draw(M.wingOnly, pl.mat); draw(M.cabin, pl.mat); }
-      else draw(pl.m, pl.mat);
+      // (In flight from the pilot's seat: the simple cabin. In the walk-around's cockpit spot
+      // you sit inside the real body, looking out through its windows.)
+      if (pl.me && inCab) {
+        draw(M.wingOnly, pl.mat); draw(M.cabin, pl.mat); draw(M.cockpit, pl.mat); draw(M.headrest, mul(pl.mat, headMat()));
+        draw(M.panel, pl.mat, { tex: T.panel, unlit: true });
+        screensDark(pl.mat);
+      }
+      else {
+        draw(pl.m, pl.mat);
+        if (pl.me) {
+          Object.keys(M.doorway).forEach(function (k) { if (st.doors[k].open < 0.01) draw(M.doorway[k], pl.mat); });
+          draw(M.cockpit, pl.mat); draw(M.panel, pl.mat, { tex: T.panel, unlit: true }); screensDark(pl.mat);     // seen through the glass
+          draw(M.headrest, mul(pl.mat, headMat()));
+          draw(M.lining, pl.mat);
+        }
+      }
+      if (pl.me) Object.keys(M.doors).forEach(function (k) {
+        var Dm = M.doors[k], D = st.doors[k];
+        if (inCab && D.open < 0.01) return;
+        var eo = ease(D.open), dm = mul(pl.mat, hingeTurn(Dm.H, Dm.sign * Dm.open * eo)),
+          L = Dm.lv[Math.min(Dm.lv.length - 1, Math.round(Math.min(1, eo / 0.6) * (Dm.lv.length - 1)))];   // flatter as it opens
+        draw(L.m, dm);
+        draw(L.lin, dm);
+        draw(L.hm, mul(dm, hingeTurn(Dm.HH, 90 * ease(D.handle))));
+        glassAt.push({ m: L.g, mat: dm });
+      });
     });
     movingParts(planes[0].mat).forEach(function (q) { draw(q.m, q.mat); });
+    if (M.brake && planes[0].me) {                 // the airbrakes, up by how far they're out
+      var bm = mul(planes[0].mat, hingeTurn({ p: [0, 0, 0], axis: [1, 0, 0] }, 0));
+      bm[13] += BRAKE_UP * ease(st.doors.B.open);
+      draw(M.brake.L, bm); draw(M.brake.R, bm);
+      // The oil door swings up on its hinge; the dipstick slides out
+      draw(M.oil.flap, mul(planes[0].mat, hingeTurn(OIL.H, -OIL_OPEN * ease(st.doors.O.open))));
+      var om = mul(planes[0].mat, hingeTurn({ p: [0, 0, 0], axis: [1, 0, 0] }, 0)), ok = 0.85 * ease(st.doors.D.open),
+        ow = [OIL.n[0] * ok, OIL.n[1] * ok, OIL.n[2] * ok];
+      om = mul(planes[0].mat, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ow[0], ow[1], ow[2], 1]));
+      draw(M.oil.stick, om);
+      if (navOn()) {                               // the lights on: steady colour, white strobe double-flashing
+        var tf = (performance.now() / 1000) % 1.3, flash = tf < 0.07 || (tf > 0.18 && tf < 0.25);
+        M.nav.forEach(function (N) { draw(N.glow, planes[0].mat, { unlit: true }); });
+        draw(M.land.glow, planes[0].mat, { unlit: true });
+        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false);
+        draw(M.land.halo, planes[0].mat, { unlit: true, tint: [1, 1, 1, 0.3] });
+        M.nav.forEach(function (N) {
+          draw(N.halo, planes[0].mat, { unlit: true, tint: [1, 1, 1, 0.3] });
+          if (flash) draw(N.flash, planes[0].mat, { unlit: true, tint: [1, 1, 1, 0.55] });
+        });
+        gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.BLEND);
+      }
+    }
+    // The windows: tinted, a little see-through (from outside; inside, you look out through them)
+    if (!inCab) {
+      var ga = inside ? 0.28 : 0.55;              // lighter from inside, so you can see out
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+      gl.depthMask(false);
+      draw(M.glass, planes[0].mat, { tint: [1, 1, 1, ga] });
+      glassAt.forEach(function (q) { draw(q.m, q.mat, { tint: [1, 1, 1, ga] }); });
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
 
     // The chain-link fence: see-through wire, blended over what's behind it (the screen's own
     // alpha is left alone, so the page never shows through).
@@ -2147,7 +4504,10 @@
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
     gl.depthMask(false);
     draw(M.fence, null, { tex: T.fence, texAlpha: true, tint: [0.92, 0.92, 0.92, 1] });
-    if (!inCab) draw(M.reg, planes[0].mat, { tex: T.reg, texAlpha: true });      // your tail number
+    if (!inCab && !inside) draw(M.reg, planes[0].mat, { tex: T.reg, texAlpha: true });      // your tail number
+    if (!inCab && !inside) draw(M.logo, planes[0].mat, { tex: T.logo, texAlpha: true });    // the ALPHA trainer logo
+    if (!inCab && !inside) draw(M.roofStick, planes[0].mat, { tex: T.roofStick, texAlpha: true });   // the parachute stickers
+    if (!inCab && !inside) draw(M.fuelSign, planes[0].mat, { tex: T.fuelSign, texAlpha: true });   // what fuel it takes
     gl.depthMask(true);
     gl.disable(gl.BLEND);
 
@@ -2417,7 +4777,7 @@
     if (!el || el.hidden || glFailed) return;
     closeMap(true);
     r = r || {};
-    var box = el.querySelector(".scene-box"), bw = box.clientWidth, bh = box.clientHeight;
+    var box = el.querySelector(".scene-box"), bw = st.clear.w, bh = st.cssH - BAR_H - (st.cssH - st.clear.y - st.clear.h);
     var rw = runwaySetup(r, 0), R = buildRoute(ROUTES.main, rw), back = R.samples.slice(R.named["exit"]);
     var div = document.createElement("div");
     div.className = "scene-map";
@@ -2525,6 +4885,6 @@
   }
 
   window.ChairFlyingScene = { start: start, go: go, back: back, place: place, runwayTraffic: setRunwayTraffic, hide: hide, height: height, diagram: diagram,
-    taxiMap: taxiMap,
+    taxiMap: taxiMap, walk: walk, doors: doors,
     _state: function () { return st; } };   // for testing only
 })();

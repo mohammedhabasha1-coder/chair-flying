@@ -75,6 +75,7 @@
     if (!S.flying) { Scene.hide(); Sound.flying(false); }
     app.innerHTML = html;
     window.scrollTo(0, 0);
+    app.scrollTop = 0;                             // (in a flight the steps scroll in their own panel)
     // Buttons fade in one after another; a new screen (new heading) eases in as a whole.
     app.querySelectorAll(".big-btn, .chip, .toggle").forEach(function (b, n) {
       b.style.animationDelay = Math.min(n * 45, 360) + "ms";
@@ -216,6 +217,21 @@
   // with left and with right traffic).
   function rwyKey(r) { return r.key || r.id; }
 
+  // The walk-around (doSteps) can be done whole or one section of the checklist at a time: these
+  // buttons take the place of "Start flight", and each one starts right away.
+  function checks(n) { return n + (n === 1 ? " check" : " checks"); }
+  function sectionsHtml(sc) {
+    var all = sc.phases.reduce(function (n, p) { return n + p.steps.length; }, 0);
+    return '<h3>What do you want to do?</h3>' +
+      '<button class="big-btn primary" data-section="">The whole walk-around' +
+      '<span class="sub">All ' + sc.phases.length + ' sections · ' + checks(all) + '</span></button>' +
+      '<h3>Or just one section</h3>' +
+      sc.phases.map(function (p, n) {
+        return '<button class="big-btn section-btn" data-section="' + esc(p.id) + '"><span class="num">' + (n + 1) + '</span>' +
+          '<span class="name">' + esc(p.name) + '</span><span class="count">' + checks(p.steps.length) + '</span></button>';
+      }).join("");
+  }
+
   function showBriefing() {
     S.flying = false;
     var sc = S.scenario;
@@ -223,6 +239,7 @@
     var runways = sc.runways || [];
     var hasProblems = (sc.problems || []).length > 0;
     var surpriseOn = SURPRISE_ALLOWED && !!prefs.surprise;
+    var bySection = !!sc.doSteps && sc.phases.length > 1;
     var pick = prefs.runway || "random";
     if (pick !== "random" && !runways.some(function (r) { return rwyKey(r) === pick; })) pick = "random";
 
@@ -243,6 +260,7 @@
       '<div class="title">' + esc(S.plane.tail) + '</div></div>' +
       '<h2>' + esc(sc.title) + '</h2>' +
       '<p class="lead">' + esc(sc.airport || "") + ' · ' + esc(type.name) + '</p>' +
+      (bySection ? sectionsHtml(sc) : '') +
       (runways.length ? '<h3>Runway</h3><div class="chips">' + chips + '</div>' : '') +
       (sc.map && Scene.diagram && runways.length ?
         '<h3>Pattern diagram</h3>' +
@@ -269,8 +287,8 @@
       '<span class="sub">Hear the engine, your radio calls, and Tower answering.</span></span></button>' +
       (speeds ? '<h3>Know your numbers</h3><details class="card"><summary>' + esc(type.name) + ' speeds</summary>' +
         '<table class="speeds">' + speeds + '</table></details>' : '') +
-      '<div style="height:8px"></div>' +
-      '<button class="big-btn primary" id="start">Start flight</button>'
+      (bySection ? '' : '<div style="height:8px"></div>' +
+        '<button class="big-btn primary" id="start">Start flight</button>')
     );
 
     document.getElementById("back").onclick = showScenarios;
@@ -304,7 +322,10 @@
       prefs.noSound = !prefs.noSound; savePrefs();
       snd.setAttribute("aria-pressed", !prefs.noSound);
     };
-    document.getElementById("start").onclick = startFlight;
+    S.section = null;                              // null = the whole thing, or a phase's id
+    var start = document.getElementById("start");
+    if (start) start.onclick = startFlight;
+    on("[data-section]", function (el) { S.section = el.dataset.section || null; startFlight(); });
   }
 
   /* ---------------- flight ---------------- */
@@ -315,6 +336,8 @@
     var rwy = runways.filter(function (r) { return rwyKey(r) === prefs.runway; })[0] ||
       runways[Math.floor(Math.random() * runways.length)] || {};
     S.rwy = rwy;
+    // The phases to do: all of them, or just the section picked.
+    S.phases = sc.phases.filter(function (p) { return !S.section || p.id === S.section; });
 
     S.vars = {
       callsign: S.plane.callsign || S.plane.tail,
@@ -347,7 +370,13 @@
       S.problem = problems[Math.floor(Math.random() * problems.length)];
     }
     S.problemDone = false;
-    S.phaseIndex = 0;
+    // Doors (walk-around): handle 1 = turned vertical (unlocked), open 1 = up and latched on its pin.
+    S.doors = { L: { handle: 0, open: 0 }, R: { handle: 0, open: 0 }, P: { handle: 1, open: 0 }, B: { handle: 1, open: 0 }, O: { handle: 1, open: 0 }, D: { handle: 1, open: 0 }, N: { handle: 1, open: 0 }, F: { handle: 1, open: 0 }, W: { handle: 1, open: 0 }, S: { handle: 1, open: 0 }, E: { handle: 1, open: 0 } };   // E: master and avionics on (screens up)   // F: flaperons down, W: flaperons moving, S: propeller turned by hand   // N: nav lights on   // O: oil door, D: dipstick out   // B: airbrakes out   // P: left seat head pad
+    // Starting at a later section: the doors are as the sections before it leave them.
+    if (S.section) sc.phases.slice(0, sc.phases.indexOf(S.phases[0])).forEach(function (p) {
+      p.steps.forEach(function (step) { setDoors(step); });
+    });
+    S.phaseIndex = 0; S.partDone = 0;
     S.stepsRight = 0; S.stepsTotal = 0;
     S.qRight = 0; S.qTotal = 0;
     S.missed = [];
@@ -359,12 +388,18 @@
     Sound.setEnabled(!prefs.noSound);
     Sound.flying(true);
 
+    // A quiz needs room for three choices: its panel is a bit taller, and while you fly it the
+    // steps sit beside the view instead of on top of it (body.pattern in style.css).
+    app.classList.toggle("quiz", !sc.doSteps);
+    document.body.classList.toggle("pattern", !sc.doSteps);
+
     // The airport map: start with the airplane where the first phase begins.
     S.sceneAt = null;
     if (sc.map && (MAP_ALWAYS_ON || !prefs.noMap)) {
-      var first = sc.phases[0] || {};
+      var first = sc.phases[0] || {};              // (a section starts at the same parking spot)
       S.sceneAt = first.at || ((first.steps || [])[0] || {}).at || null;
       Scene.start({ runway: rwy, trafficAhead: S.vars.trafficAhead, at: S.sceneAt, tail: S.plane.tail });
+      if (S.section && Scene.doors) Scene.doors(S.doors, true);
     } else {
       Scene.hide();
     }
@@ -374,7 +409,7 @@
 
   function phaseCount() {
     // For the progress bar: how many screens of steps this flight will have.
-    var n = S.scenario.phases.length;
+    var n = S.phases.length;
     if (!S.problem) return n;
     var at = indexOfPhase(S.problem.atPhase);
     if (at < 0) return n;
@@ -384,7 +419,7 @@
   }
 
   function header() {
-    var pct = Math.min(100, Math.round(100 * S.segmentsDone / phaseCount()));
+    var pct = Math.min(100, Math.round(100 * (S.segmentsDone + S.partDone) / phaseCount()));
     return '<div class="topbar flight-bar"><button class="icon-btn" id="quit">✕ Quit</button>' +
       '<div class="title">' + esc(S.plane.tail) + ' · ' + esc(S.scenario.title) +
       (S.vars.runway ? ' · Rwy ' + esc(S.vars.runway) : '') + '</div>' +
@@ -425,8 +460,21 @@
   // A step is done: move the airplane, say its radio call, and show the taxi map if it has one.
   function stepDone(step) {
     flyTo(step.at);
+    // Walk-around: a step can work the doors (doors: { L: {...}, R: {...} }) and then move
+    // the camera to another spot round the airplane (view).
+    if (step.doors) {
+      setDoors(step);
+      if (S.sceneAt !== null && Scene.doors) Scene.doors(S.doors);
+    }
+    if (step.view && S.sceneAt !== null && Scene.walk) Scene.walk(step.view);
     speakStep(step);
     if (step.map === "taxi" && S.sceneAt !== null && Scene.taxiMap) Scene.taxiMap(S.rwy);
+  }
+
+  function setDoors(step) {
+    Object.keys(step.doors || {}).forEach(function (side) {
+      S.doors[side] = { handle: step.doors[side].handle, open: step.doors[side].open };
+    });
   }
 
   // Say a finished step's radio call out loud, then Tower's reply if its situation has one.
@@ -438,8 +486,8 @@
   // Start phase number i. Asks "what's next?" for every phase except the first.
   function runPhase(i) {
     S.phaseIndex = i;
-    var phase = S.scenario.phases[i];
-    if (i === 0) return beginSegment(phase);
+    var phase = S.phases[i];
+    if (i === 0 || S.scenario.doSteps) return beginSegment(phase);
     askNextPhase(phase, function () { beginSegment(phase); });
   }
 
@@ -452,12 +500,14 @@
                   at: S.problem.at, runwayTraffic: S.problem.runwayTraffic });
     } else {
       S.inProblem = false;
+      // Preflight walk-around: walk round the parked airplane to this part of it.
+      if (phase.view && S.sceneAt !== null && Scene.walk) Scene.walk(phase.view);
       playSteps(phase);
     }
   }
 
   function afterSegment() {
-    S.segmentsDone++;
+    S.segmentsDone++; S.partDone = 0;
     if (S.inProblem) {
       var next = S.problem.thenGoTo;
       if (!next || next === "end") return showResults();
@@ -465,12 +515,12 @@
       if (idx < 0) return showResults();
       return runPhase(idx);
     }
-    if (S.phaseIndex + 1 >= S.scenario.phases.length) return showResults();
+    if (S.phaseIndex + 1 >= S.phases.length) return showResults();
     runPhase(S.phaseIndex + 1);
   }
 
   function indexOfPhase(id) {
-    var ps = S.scenario.phases;
+    var ps = S.phases;
     for (var i = 0; i < ps.length; i++) if (ps[i].id === id) return i;
     return -1;
   }
@@ -479,7 +529,7 @@
 
   function askNextPhase(phase, then) {
     var names = [];
-    S.scenario.phases.forEach(function (p) {
+    S.phases.forEach(function (p) {
       if (names.indexOf(p.name) < 0) names.push(p.name);
     });
     var others = shuffle(names.filter(function (n) { return n !== phase.name; })).slice(0, 2);
@@ -555,6 +605,8 @@
       }
       next = last.i;
       Sound.hush();
+      if (last.doors) { S.doors = last.doors; if (S.sceneAt !== null && Scene.doors) Scene.doors(S.doors, true); }
+      if (steps[last.i].view && seg.view && S.sceneAt !== null && Scene.walk) Scene.walk(seg.view);
       if (last.from && last.from !== S.sceneAt) { S.sceneAt = last.from; (Scene.back || Scene.place)(last.from); }
       busy = false;
       draw();
@@ -572,7 +624,7 @@
       var doneHtml = done.map(function (d, n) {
         return '<li class="' + (d.missed ? "missed" : "") + (n >= shownDone ? " new" : "") + '"><span class="num">' + (n + 1) + '</span><span>' +
           fill(steps[d.i].text) + '</span></li>';
-      }).join("");
+      }).reverse().join("");                         // the latest first, under the step you're on
 
       // Show at most 3 choices: the right next step plus 2 others. A step can list
       // "wrong" answers (like read-backs for a different Tower call); those come first,
@@ -589,26 +641,31 @@
           .concat(decoys.map(function (_, n) { return { w: n }; }))
           .concat([{ s: next }])
       );
+      // Do-the-steps scenarios (the preflight walk-around): just the next step to tap and do.
+      var doMode = !!S.scenario.doSteps;
+      if (doMode) { decoys = []; choices = [{ s: next }]; S.partDone = done.length / steps.length; }   // (the progress bar moves with each check)
 
       render(
         header() +
-        '<h2>' + (seg.isProblem ? "⚠️ " : "") + esc(seg.name) + '</h2>' +
+        '<div class="seg-head"><h2>' + (seg.isProblem ? "⚠️ " : "") + esc(seg.name) + '</h2>' +
+        (finished ? '' : '<div class="counter">' + (doMode ? 'Step ' : 'Tap step ') + (next + 1) + ' of ' + steps.length + '</div>' +
+          (done.length ? '<button class="undo-btn" id="undo" aria-label="Go back one step">↩ Back</button>' : '')) + '</div>' +
         (situation ? '<div class="card situation' + (seg.isProblem ? ' problem-card' : '') + (changed ? ' updated' : '') +
           '" aria-live="polite"><div class="label">' +
           (seg.isProblem ? "Problem!" : "Situation") + '</div>' + fill(situation) + '</div>' : '') +
-        (done.length ? '<ol class="done-list">' + doneHtml + '</ol>' : '') +
         (finished
-          ? '<div class="card complete"><strong>' + (seg.isProblem ? "Handled ✓" : "Phase complete ✓") + '</strong>' +
-            esc(seg.name) + ': ' + done.filter(function (d) { return !d.missed; }).length + ' of ' + steps.length + ' right</div>' +
+          ? '<div class="card complete"><strong>' + (seg.isProblem ? "Handled ✓" : doMode ? "Section complete ✓" : "Phase complete ✓") + '</strong>' +
+            esc(seg.name) + ': ' + (doMode ? steps.length + ' of ' + steps.length + ' done'
+              : done.filter(function (d) { return !d.missed; }).length + ' of ' + steps.length + ' right') + '</div>' +
             '<button class="big-btn primary" id="continue">Continue</button>' +
             '<button class="big-btn secondary" id="undo">↩ Go back one step</button>'
-          : '<div class="counter-row"><div class="counter">Tap step ' + (next + 1) + ' of ' + steps.length + '</div>' +
-            (done.length ? '<button class="undo-btn" id="undo">↩ Go back</button>' : '') + '</div>' +
-            choices.map(function (c) {
+          : choices.map(function (c) {
               return "s" in c
-                ? '<button class="big-btn step-btn" data-s="' + c.s + '">' + fill(steps[c.s].text) + '</button>'
+                ? '<button class="big-btn step-btn" data-s="' + c.s + '">' + fill(steps[c.s].text) +
+                  (doMode && steps[c.s].why ? '<span class="sub">' + fill(steps[c.s].why) + '</span>' : '') + '</button>'
                 : '<button class="big-btn step-btn" data-w="' + c.w + '">' + esc(decoys[c.w]) + '</button>';
-            }).join(""))
+            }).join("")) +
+        (done.length ? '<h3 class="done-title">Done</h3><ol class="done-list">' + doneHtml + '</ol>' : '')
       );
       shownDone = done.length;
       wireQuit();
@@ -617,27 +674,8 @@
 
       if (finished) {
         S.lastName = seg.name;
-        var c = document.getElementById("continue");
-        c.onclick = afterSegment;
-        // Scroll so Continue sits a little above the bottom of the screen (clear of a phone's
-        // bottom toolbar), and check again once the step list has finished growing in.
-        var showContinue = function () {
-          if (!document.body.contains(c)) return;
-          var r = c.getBoundingClientRect(), want = window.innerHeight - 110 - r.height;
-          if (Math.abs(r.top - want) > 30 && (r.top > want || r.top < Scene.height() + 60)) {
-            window.scrollTo({ top: Math.max(0, window.scrollY + r.top - want), behavior: "smooth" });
-          }
-        };
-        showContinue();
-        setTimeout(showContinue, 600);
+        document.getElementById("continue").onclick = afterSegment;
         return;
-      }
-
-      // Keep the buttons in view as the done list grows.
-      var firstBtn = app.querySelector("[data-s], [data-w]");
-      if (done.length && firstBtn) {
-        var r = firstBtn.getBoundingClientRect();
-        if (r.top > window.innerHeight * 0.55) window.scrollTo(0, window.scrollY + r.top - 160 - Scene.height());
       }
 
       on("[data-s], [data-w]", function (el) {
@@ -651,10 +689,10 @@
           busy = true;
           el.classList.add("right");
           app.querySelectorAll("[data-s], [data-w]").forEach(function (b) { if (b !== el) b.classList.add("leaving"); });
-          var from = S.sceneAt;
+          var from = S.sceneAt, doorsBefore = JSON.parse(JSON.stringify(S.doors));
           stepDone(steps[i]);
           setTimeout(function () {
-            done.push({ i: i, missed: false, from: from });
+            done.push({ i: i, missed: false, from: from, doors: doorsBefore });
             next++;
             busy = false;
             draw();
@@ -695,6 +733,14 @@
     var right = S.stepsRight + S.qRight;
     var pct = total ? Math.round(100 * right / total) : 0;
     var msg = pct >= 90 ? "Great flying!" : pct >= 70 ? "Good. Review your misses." : "Keep chair flying!";
+    var doMode = !!S.scenario.doSteps;
+    if (doMode) msg = "Walk-around complete";
+    // One section of the walk-around done: offer the one after it.
+    var section = S.section ? S.phases[0] : null, after = null;
+    if (section) {
+      msg = section.name + " complete";
+      after = S.scenario.phases[S.scenario.phases.indexOf(section) + 1] || null;
+    }
 
     var problemLine = S.problem
       ? '<div class="card problem-card"><div class="label" style="font-weight:700">Surprise problem</div>' + esc(S.problem.name) + '</div>'
@@ -708,22 +754,27 @@
         '<div class="t">' + text + '</div>' + (why ? '<div class="w">' + why + '</div>' : '') + '</div>';
     }).join("");
 
-    S.segmentsDone = phaseCount();
+    S.segmentsDone = phaseCount(); S.partDone = 0;
     render(
       header().replace("✕ Quit", "⌂ Home") +
-      '<div class="score-ring"><div class="pct">' + pct + '%</div><div class="msg">' + msg + '</div></div>' +
+      '<div class="score-ring"><div class="pct">' + (doMode ? '✓' : pct + '%') + '</div><div class="msg">' + msg + '</div></div>' +
+      (doMode ? '<div class="stats"><div class="card"><b>' + S.stepsTotal + '</b><span class="small">checks done</span></div></div>' :
       '<div class="stats">' +
       '<div class="card"><b>' + S.stepsRight + '/' + S.stepsTotal + '</b><span class="small">steps right</span></div>' +
       '<div class="card"><b>' + S.qRight + '/' + S.qTotal + '</b><span class="small">phases right</span></div>' +
-      '</div>' + problemLine +
-      (misses ? '<h3>Review what you missed</h3>' + misses
+      '</div>') + problemLine +
+      (doMode ? '' : misses ? '<h3>Review what you missed</h3>' + misses
               : '<div class="card complete"><strong>No misses!</strong>Every step in the right order.</div>') +
       '<div style="height:8px"></div>' +
-      '<button class="big-btn primary" id="again">Fly again</button>' +
+      (after ? '<button class="big-btn primary" id="next-section">Next: ' + esc(after.name) + '</button>' : '') +
+      '<button class="big-btn ' + (after ? 'secondary' : 'primary') + '" id="again">' + (doMode ? 'Do it again' : 'Fly again') + '</button>' +
+      (doMode ? '<button class="big-btn secondary" id="sections">Pick a section</button>' : '') +
       '<button class="big-btn secondary" id="change">Change airplane or scenario</button>'
     );
     document.getElementById("quit").onclick = showHome;
     document.getElementById("again").onclick = startFlight;
+    if (after) document.getElementById("next-section").onclick = function () { S.section = after.id; startFlight(); };
+    if (doMode) document.getElementById("sections").onclick = showBriefing;
     document.getElementById("change").onclick = showHome;
   }
 

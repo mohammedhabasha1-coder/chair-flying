@@ -94,7 +94,16 @@ h3 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: v
 .big-btn:active { transform: scale(.97); transition-duration: .06s; }
 .big-btn .sub { display: block; font-size: 14px; font-weight: 400; color: var(--muted); margin-top: 2px; }
 .big-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); text-align: center; font-size: 20px; }
+.big-btn.primary .sub { color: inherit; opacity: .85; }
 .big-btn.secondary { text-align: center; }
+/* The walk-around's sections: number, name, how many checks */
+.section-btn { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; margin-bottom: 8px; font-size: 17px; }
+.section-btn .num {
+  flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 700;
+}
+.section-btn .name { flex: 1; }
+.section-btn .count { flex: none; font-size: 14px; font-weight: 400; color: var(--muted); }
 .big-btn.right { border-color: var(--ok); background: var(--ok-soft); animation: right-pop .35s ease-out both; padding-right: 44px; }
 .big-btn.right::after {
   content: "✓"; position: absolute; right: 14px; top: 50%; margin-top: -14px;
@@ -173,8 +182,9 @@ details.card summary { font-weight: 700; cursor: pointer; min-height: 32px; disp
 .done-list li.missed .num { background: var(--bad); }
 
 .counter { font-size: 15px; color: var(--muted); margin: 4px 0 10px; font-weight: 600; }
-.counter-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 10px; }
-.counter-row .counter { margin: 0; }
+.seg-head { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; }
+.seg-head h2 { flex: 1; margin: 0; }
+.seg-head .counter { flex: none; margin: 0; }
 .undo-btn {
   flex: none; min-height: 44px; padding: 0 14px; border: 2px solid var(--line); border-radius: 12px;
   background: var(--card); color: var(--accent); font-weight: 700; font-size: 15px; cursor: pointer;
@@ -323,8 +333,110 @@ body.flying #app { padding-top: 0; }
   opacity: 0; transform: translate(-50%, 6px); transition: opacity .3s ease, transform .3s ease;
 }
 .tm-cap.on { opacity: 1; transform: translate(-50%, 0); }
+/* Walk-around: looking round the airplane (drag, pinch, scroll), and back to the step's view. */
+.scene-reset {
+  position: absolute; right: 8px; bottom: 8px; border: 0; border-radius: 8px; padding: 6px 10px; cursor: pointer;
+  background: rgba(255, 255, 255, .92); color: #15191d; font-size: 13px; font-weight: 700;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+}
+.scene-reset[hidden] { display: none; }
+.scene-full-btn {
+  position: absolute; left: 8px; top: 8px; border: 0; border-radius: 8px; padding: 5px 9px; cursor: pointer;
+  background: rgba(15, 20, 26, .6); color: #fff; font-size: 12px; font-weight: 700;
+}
+/* Full screen: the 3D view covers the page. */
+body.scene-full { overflow: hidden; }
+body.scene-full .scene { position: fixed; inset: 0; max-width: none; margin: 0; padding: 0; z-index: 50; }
+body.scene-full .scene-box { height: 100%; border-radius: 0; border: 0; }
+.scene-hint {
+  position: absolute; left: 50%; bottom: 10px; transform: translate(-50%, 6px); pointer-events: none;
+  padding: 5px 11px; border-radius: 999px; background: rgba(15, 20, 26, .72); color: #fff;
+  font-size: 12px; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity .4s ease, transform .4s ease;
+}
+.scene-hint.on { opacity: 1; transform: translate(-50%, 0); }
 .tm-skip {
   position: absolute; top: 8px; right: 8px; border: 0; border-radius: 8px; padding: 5px 9px; cursor: pointer;
   background: rgba(255, 255, 255, .92); color: #15191d; font-size: 12px; font-weight: 700;
   box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
 }
+
+/* ---------- In a flight: the 3D view fills the window, the steps sit in a panel on top ---------- */
+/* Upright screens: the panel is along the bottom. Wide screens: down the right side. */
+:root { --panel: rgba(238, 242, 246, .92); --panel-w: clamp(290px, 34vw, 400px); --panel-h: 44vh; }
+@media (prefers-color-scheme: dark) { :root { --panel: rgba(13, 22, 32, .86); } }
+@supports (height: 1dvh) { :root { --panel-h: 44dvh; } }
+#app.quiz { --panel-h: 49vh; }
+@supports (height: 1dvh) { #app.quiz { --panel-h: 49dvh; } }
+.done-title { margin: 14px 0 8px; font-size: 13px; }
+body.flying { overflow: hidden; }
+body.flying .scene { position: fixed; inset: 0; max-width: none; margin: 0; padding: 0; z-index: 1; }
+body.flying .scene-box { height: 100%; border: 0; border-radius: 0; }
+body.flying #app {
+  position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; height: var(--panel-h); max-width: 640px;
+  padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--muted) transparent;
+  background: var(--panel); border-radius: 18px 18px 0 0; box-shadow: 0 -4px 24px rgba(0, 0, 0, .28);
+}
+body.flying .flight-bar {
+  position: fixed; top: 0; left: 0; right: 0; margin: 0; background: none; pointer-events: none;
+  padding: calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 8px) 0 calc(env(safe-area-inset-left) + 8px);
+}
+body.flying .flight-bar .icon-btn { flex: none; white-space: nowrap; min-height: 42px; min-width: 42px; pointer-events: auto; background: rgba(13, 20, 28, .68); color: #fff; box-shadow: none; }
+body.flying .flight-bar .title { flex: 0 1 auto; min-width: 0; margin-right: auto; padding: 4px 10px; border-radius: 8px; background: rgba(13, 20, 28, .5); color: #fff; font-size: 13px; }
+body.flying .progress { height: 6px; margin-bottom: 10px; }
+body.flying #app h2 { font-size: 20px; margin: 0 0 8px; }
+body.flying #app .card { padding: 10px 12px; margin-bottom: 10px; }
+body.flying #app .situation { font-size: 15px; }
+body.flying #app .situation .label { font-size: 11px; margin-bottom: 1px; }
+body.flying #app .big-btn { min-height: 52px; padding: 10px 14px; margin-bottom: 8px; font-size: 16px; }
+body.flying #app .big-btn.right { padding-right: 44px; }
+body.flying #app .undo-btn { min-height: 38px; font-size: 14px; }
+body.flying #app .seg-head { min-height: 38px; margin: 0 0 8px; }
+body.flying #app .seg-head h2 { margin: 0; line-height: 1.2; }
+/* What's drawn on the view keeps to the part the panel leaves clear (--clear-r, --clear-b: scene.js) */
+body.flying .scene-full-btn { top: auto; left: calc(env(safe-area-inset-left) + 10px); bottom: calc(var(--clear-b, 0px) + 10px); font-size: 13px; padding: 8px 11px; }
+body.flying .scene-reset { right: calc(var(--clear-r, 0px) + 10px); bottom: calc(var(--clear-b, 0px) + 10px); padding: 8px 11px; }
+body.flying .scene-hint { left: calc((100% - var(--clear-r, 0px)) / 2); bottom: calc(var(--clear-b, 0px) + 54px); }
+body.flying .scene-cue { left: calc((100% - var(--clear-r, 0px)) / 2); top: calc(env(safe-area-inset-top) + 56px); max-width: calc((100% - var(--clear-r, 0px)) * .92); width: max-content; }
+body.flying .scene-map { inset: 52px var(--clear-r, 0px) var(--clear-b, 0px) 0; }   /* (52px: BAR_H in scene.js) */
+@media (min-aspect-ratio: 11/10) {
+  body.flying #app {
+    left: auto; right: calc(env(safe-area-inset-right) + 12px); top: 12px; bottom: auto; height: auto; width: var(--panel-w);
+    max-height: calc(100% - 24px); border-radius: 18px; padding-bottom: 12px; box-shadow: 0 4px 24px rgba(0, 0, 0, .3);
+  }
+  body.flying .flight-bar { right: calc(env(safe-area-inset-right) + var(--panel-w) + 16px); padding-right: 0; }
+}
+/* The traffic pattern (body.pattern): nothing covers the airplane. The view gets its own space and the steps
+   sit beside it: in a short strip underneath with the choices side by side, stacked under the view on
+   phones, or down the right side on a phone held sideways. (The walk-around keeps the panel on top.) */
+body.flying.pattern { --strip-h: 250px; background: var(--bg); }
+body.flying.pattern .scene { bottom: var(--strip-h); }
+body.flying.pattern #app {
+  left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; height: var(--strip-h); max-height: none;
+  padding: 10px max(16px, calc((100% - 1180px) / 2)) calc(env(safe-area-inset-bottom) + 10px);
+  background: var(--bg); border-radius: 0; border-top: 1px solid var(--line); box-shadow: none;
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: max-content; column-gap: 10px; align-content: start;
+}
+body.flying.pattern #app > * { grid-column: 1 / -1; min-width: 0; }
+body.flying.pattern #app > .big-btn, body.flying.pattern #app > .complete { grid-column: auto; }
+body.flying.pattern #app > .complete { padding: 8px 12px; margin-bottom: 8px; }
+body.flying.pattern #app > .complete strong { font-size: 17px; margin: 0; }
+body.flying.pattern #app .progress { margin-bottom: 6px; }
+body.flying.pattern #app .seg-head { margin-bottom: 6px; }
+body.flying.pattern #app .situation { padding: 7px 12px; margin-bottom: 8px; }
+body.flying.pattern #app .lead { margin-bottom: 10px; }
+body.flying.pattern #app .step-btn { font-size: 15px; line-height: 1.3; }
+body.flying.pattern .flight-bar { right: 0; padding-right: calc(env(safe-area-inset-right) + 8px); }
+@media (max-width: 699px) {
+  body.flying.pattern { --strip-h: 49vh; }
+  body.flying.pattern #app { display: block; padding-left: 14px; padding-right: 14px; }
+}
+@supports (height: 1dvh) { @media (max-width: 699px) { body.flying.pattern { --strip-h: 49dvh; } } }
+@media (max-height: 559px) and (min-aspect-ratio: 11/10) {
+  body.flying.pattern { --side-w: calc(env(safe-area-inset-right) + clamp(270px, 40vw, 400px)); }
+  body.flying.pattern .scene { bottom: 0; right: var(--side-w); }
+  body.flying.pattern #app { display: block; left: auto; top: 0; width: var(--side-w); height: auto; padding: 10px calc(env(safe-area-inset-right) + 12px) 10px 12px; border-top: 0; border-left: 1px solid var(--line); }
+  body.flying.pattern .flight-bar { right: var(--side-w); padding-right: 8px; }
+}
+body.flying.pattern.scene-full .scene { inset: 0; }
+/* Full screen hides the panel too, leaving just the airplane. */
+body.scene-full #app { visibility: hidden; }
