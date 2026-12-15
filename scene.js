@@ -1440,7 +1440,7 @@
       });
     });
 
-    /* --- Belly: the transponder antenna (a white swept blade on an oval base with four screws),
+    /* --- Belly: the transponder fin (a plain white swept blade),
        tiedown under the tail --- */
     // A flat part in the airplane's middle plane: outline Q ([x, y] round the edge), T thick.
     function flatPart(Q, T, col) {
@@ -1458,8 +1458,8 @@
       }
     }
     // (from the user's photo: the same white as the belly and growing smoothly out of it, with no
-    // separate base. Its front edge sweeps back to a narrow foot, its back edge is hollowed, and a
-    // thin black rod carries on from the foot, down and back)
+    // separate base. Its front edge sweeps back to a narrow foot and its back edge is hollowed. No
+    // rod or whip on it: the user checked the real airplane)
     (function () {
       var X0 = -1.93, WHT = hex("#f4f6f8"), TK = [0, 0.06, 0.18, 0.35, 0.5, 0.7, 1],
         front = smoothCurve(TK, [0.05, -0.02, -0.1, -0.18, -0.245, -0.325, -0.43]),
@@ -1474,11 +1474,6 @@
       var foot = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (k) { return at(1, k / 12); }), m = [0, 0, 0];
       foot.forEach(function (p) { for (var k = 0; k < 3; k++) m[k] += p[k] / 12; });
       foot.forEach(function (p, k) { b.tri(m, p, foot[(k + 1) % 12], WHT, [0, -1, 0]); });
-      ellipsoid(b, m, 0.03, 0.02, 0.02, K);
-      b.surf(16, 8, function (u, v) {                                  // the rod, bending gently back
-        var q = v * Math.PI * 2, c = add(add(m, [-1, 0, 0], 0.95 * u), [0, -1, 0], 0.62 * u - 0.24 * u * u), r = 0.012 - 0.004 * u;
-        return [c[0] + r * 0.6 * Math.cos(q), c[1] + r * Math.cos(q), c[2] + r * Math.sin(q)];
-      }, K);
     })();
     // The static ports: a red sticker with a white ring round the small hole, low on each side
     [235, 305].forEach(function (dg) {
