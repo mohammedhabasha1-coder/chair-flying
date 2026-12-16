@@ -630,6 +630,7 @@
       // "wrong" answers (like read-backs for a different Tower call); those come first,
       // then other steps still to do fill the rest.
       var want = steps[next] || {};
+      if (want.look && S.sceneAt !== null && Scene.walk) Scene.walk(want.look);   // stand where this step's part is
       var rightText = expand(want.text);
       decoys = shuffle((want.wrong || []).map(expand).filter(function (t, n, all) {
         return t !== rightText && all.indexOf(t) === n;

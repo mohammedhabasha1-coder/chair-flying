@@ -100,7 +100,8 @@
     "engine-nose":    { ang: -30,  dist: 14, up: 3.5, aim: [4.8, -2, 0] },
     "left-main":      { ang: -95,  dist: 8,  up: 3,   aim: [0.6, -2.9, -2.6] },
     "left-wing":      { ang: -55,  dist: 22, up: 4.5, aim: [1.2, 1.8, -10] },
-    "left-belly":     { ang: -112, dist: 8,  up: 1.4, aim: [-1.6, -1.6, -0.6] },   // crouched: the belly's transponder fin, static port, OAT probe
+    "antennas":       { ang: -122, dist: 11, up: 4.6, aim: [-2.2, 0.4, 0] },      // the roof antennas and the transponder fin under the belly
+    "left-seal":      { ang: -138, dist: 3.4, up: 7.6, aim: [0.2, 2.2, -2.0] },   // on top: the line where the left wing joins the body
     "pitot":          { ang: 64, dist: 9.5, up: 4.2, aim: [1.1, 0.75, 11.6] },       // under the right wing
     "straps":         { ang: 150, dist: 5.0, up: 8.6, aim: [-1.5, 0.4, 0.45] },     // the parachute cover and strap covers
     "fuel-cap":       { ang: -152, dist: 4.1, up: 7.0, aim: [-2.05, 0.35, -0.7] },   // looking down on the filler cap and the fuel sign
@@ -4016,6 +4017,9 @@
     var moving = false;
     Object.keys(st.doors).forEach(function (k) {
       var D = st.doors[k], w = D.want;
+      // The dipstick waits for the oil door to open, and the door for the dipstick to be back in.
+      if ((k === "D" && D.open < w.open && st.doors.O.open < 1 && st.doors.O.want.open === 1) ||
+          (k === "O" && D.open > w.open && st.doors.D.open > 0 && st.doors.D.want.open === 0)) { moving = true; return; }
       if (D.open < w.open) {
         if (D.handle < 1) D.handle = Math.min(1, D.handle + dt / HANDLE_S);
         else D.open = Math.min(w.open, D.open + dt / OPEN_S);
