@@ -1187,7 +1187,7 @@
   // and photos of the type, not measured on our airplanes.
   var BRAKE = {}, BRAKE_UP = 0.4, OIL = null, OIL_OPEN = 110, LAND = null, ROOF_TOP = null;      // the airbrakes: built with the details, moved as one
   function alphaDetails(b, wingTop) {
-    var D = hex("#3a3f45"), K = hex("#1a1a1a"), SEAM = hex("#9aa3ad"), MET = hex("#b9bec4"), RUB = hex("#2b2f33"),
+    var D = hex("#3a3f45"), K = hex("#1a1a1a"), SEAM = hex("#9aa3ad"), MET = hex("#b9bec4"), TSEAM = hex("#b4bbc2"),
       RED = hex("#d22a2a"), W2 = hex("#dde2e7"), BRASS = hex("#b08a3e"), LENS = hex("#eef3f7");
     var skin = bodySkin, cross = cross3, add = addScaled;
     // A thin strip along the skin through [x, deg] points (panel lines, seals).
@@ -1704,7 +1704,7 @@
       });
     });
     [1, -1].forEach(function (sd) {
-      wingLine(true, [[AW.hinge - 0.02, sd * (AW.inner + 0.05)], [AW.hinge - 0.02, sd * (AW.outer - 0.05)]], 0.09, RUB);   // gap seal
+      wingLine(true, [[AW.hinge - 0.02, sd * (AW.inner + 0.05)], [AW.hinge - 0.02, sd * (AW.outer - 0.05)]], 0.028, TSEAM);   // the flaperon's gap seal: thin and light, like the elevator's
       // Underneath it's clean (the flaperon hinges are inside): just the flaperon's gap, along
       // the span and across its inner and outer ends, and an oval inspection cover by the tip
       var GAP = hex("#6d747b");
@@ -1763,7 +1763,7 @@
 
     /* --- Tail: rudder hinge line and hinges, elevator gap seal, hinges and U-piece, fin beacon --- */
     // (very thin, only a shade darker than the paint: you spot them up close, as on the real one)
-    var TSEAM = hex("#b4bbc2"), FIT = hex("#d3d8dd");
+    var FIT = hex("#d3d8dd");
     [1, -1].forEach(function (sd) {                                   // the rudder's seam, both sides
       var P = [];
       for (var y = -0.1; y <= 3.5; y += 0.18) { var h = finSide(y, 0.5).hinge, q = finSide(y, h); P.push([q.x, y, sd * (q.z + 0.006)]); }
