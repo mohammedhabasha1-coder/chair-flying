@@ -103,10 +103,10 @@
     "antennas":       { ang: -122, dist: 11, up: 4.6, aim: [-2.2, 0.4, 0] },      // the roof antennas and the transponder fin under the belly
     "oat":            { ang: -125.8, dist: 2.08, up: 4.77, aim: [-0.95, 1.17, -1.27] },   // right up close: the outside air temperature probe
     "static-left":    { ang: -141.8, dist: 2.99, up: 2.12, aim: [-2.35, -1.08, -0.9] },    // right up close: the left static port
-    "left-seal":      { ang: -138, dist: 3.4, up: 7.6, aim: [0.2, 2.2, -2.0] },   // on top: the line where the left wing joins the body
+    "left-seal":      { ang: -115, dist: 2.35, up: 6.7, aim: [0.35, 1.85, -1.55] },   // on top: the line where the left wing joins the body
     "pitot":          { ang: 64, dist: 9.5, up: 4.2, aim: [1.1, 0.75, 11.6] },       // under the right wing
     "straps":         { ang: 150, dist: 5.0, up: 8.6, aim: [-1.5, 0.4, 0.45] },     // the parachute cover and strap covers
-    "fuel-cap":       { ang: -152, dist: 4.1, up: 7.0, aim: [-2.05, 0.35, -0.7] },   // looking down on the filler cap and the fuel sign
+    "fuel-cap":       { ang: -158, dist: 3.25, up: 6.2, aim: [-2.2, 0.9, -0.5] },   // looking down on the filler cap and the fuel sign
     "right-tip":      { ang: 96,   dist: 18.8, up: 3.6, aim: [0.1, 2.1, 16.25] }     // low by the right wingtip: the flaperon's end and its drain hole
   };      // your eyes in the left seat, about 6 in under the wing (nose +X, up +Y, right +Z)
   // Each is pointed out only in the one pattern it's used for: the quarry to point the nose at
@@ -844,8 +844,11 @@
       cs = (z < 0 ? -1 : 1) * Math.pow(Math.min(1, Math.abs(z) / F.w(x)), 1 / e);
     return (Math.atan2(sn, cs) * 180 / Math.PI + 360) % 360;
   }
+  // The fuel filler's opening on top (under its cap): its middle, and how big the cut is (hidden under the ring).
+  var FILL = { x: -2.24, z: -0.54, r: 0.135 };
   // Inside an opening (> 0) or not (< 0).
   function intakeF(x, y, z) {
+    if (x < 0 && y > 0.3) return 0.6 * (1 - Math.sqrt(Math.pow(x - FILL.x, 2) + Math.pow(z - FILL.z, 2)) / FILL.r);
     if (x < 4.2) return -9;
     var deg = skinDeg(x, y, z), best = -9;
     INTAKES.forEach(function (I) {
@@ -1185,7 +1188,7 @@
   // placed with skin(x, deg): x along the body (feet, nose +), deg round it (0 = right side,
   // 90 = top, 180 = left side, 270 = bottom). Where things are is from the school's checklist
   // and photos of the type, not measured on our airplanes.
-  var BRAKE = {}, BRAKE_UP = 0.4, OIL = null, OIL_OPEN = 110, LAND = null, ROOF_TOP = null;      // the airbrakes: built with the details, moved as one
+  var BRAKE = {}, BRAKE_UP = 0.4, OIL = null, OIL_OPEN = 110, LAND = null, ROOF_TOP = null, FILLER = null;      // the airbrakes: built with the details, moved as one
   function alphaDetails(b, wingTop) {
     var D = hex("#3a3f45"), K = hex("#1a1a1a"), SEAM = hex("#9aa3ad"), MET = hex("#b9bec4"), TSEAM = hex("#b4bbc2"),
       RED = hex("#d22a2a"), W2 = hex("#dde2e7"), BRASS = hex("#b08a3e"), LENS = hex("#eef3f7");
@@ -1364,13 +1367,45 @@
     /* --- Left fuselage: fuel filler cap (the tank is behind the seats) --- */
     // (a raised black screw cap with a ribbed grip, on a flat black ring: from the user's photo)
     (function () {
-      var S = onRoof(-2.24, -0.54, 0), CAP = hex("#1d1f22"), e1 = norm3(cross(S.n, [0, 1, 0])), e2 = cross(S.n, e1),
-        R = [0.185, 0.185, 0.175, 0.128, 0.122, 0.112, 0.085, 0.08, 0], O = [-0.02, 0.015, 0.024, 0.026, 0.1, 0.12, 0.125, 0.112, 0.112];
-      b.surf(8, 72, function (u, v) {
-        var k = Math.round(u * 8), a = v * Math.PI * 2, rib = k === 3 || k === 4 ? (Math.round(v * 72) % 6 < 3 ? 1 : 0.91) : 1;
-        return add(add(add(S.p, S.n, O[k]), e1, R[k] * rib * Math.cos(a)), e2, R[k] * rib * Math.sin(a));
-      }, CAP);
-      b.rod(add(add(S.p, S.n, 0.122), e1, -0.075), add(add(S.p, S.n, 0.122), e1, 0.075), 0.016, hex("#2c2f33"));   // the grip across it
+      var S = onRoof(FILL.x, FILL.z, 0), CAP = hex("#1d1f22"), e1 = norm3(cross(S.n, [0, 1, 0])), e2 = cross(S.n, e1);
+      function at(o, r, a) { return add(add(add(S.p, S.n, o), e1, r * Math.cos(a)), e2, r * Math.sin(a)); }
+      // what stays on the airplane: the flat ring, and the neck going down from it
+      var R0 = [0.185, 0.185, 0.175, 0.122, 0.115, 0.112, 0.112], O0 = [-0.02, 0.015, 0.024, 0.026, 0.02, -0.04, -0.17];
+      b.surf(6, 48, function (u, v) { var k = Math.round(u * 6); return at(O0[k], R0[k], v * Math.PI * 2); },
+        function (p, u) { return u < 0.6 ? CAP : u < 0.75 ? hex("#3a3e43") : hex("#15171a"); });
+      // the cap: its ribbed sides and top, the grip across it, and the threaded part under it
+      var cap = new Builder(), R = [0, 0.09, 0.1, 0.1, 0.128, 0.122, 0.112, 0.085, 0.08, 0], O = [-0.075, -0.075, -0.07, 0.022, 0.026, 0.1, 0.12, 0.125, 0.112, 0.112];
+      cap.surf(9, 72, function (u, v) {
+        var k = Math.round(u * 9), rib = k === 4 || k === 5 ? (Math.round(v * 72) % 6 < 3 ? 1 : 0.91) : 1;
+        return at(O[k], R[k] * rib, v * Math.PI * 2);
+      }, function (p, u) { return u < 0.4 ? hex("#34383d") : CAP; });
+      cap.rod(at(0.122, 0.075, Math.PI), at(0.122, 0.075, 0), 0.016, hex("#2c2f33"));
+      // looking in: the tank's milky walls going down to the fuel (its level as on the gauge and
+      // behind the head pad), the daylight from the filler lighting the middle of it
+      // (the filler leans out to the side, so looking in you look in toward the middle: hit is the spot
+      // on the fuel you see, and the tank reaches that way, its top staying just under the skin)
+      var well = new Builder(), LV = 0.62, hit = add(S.p, S.n, (LV - S.p[1]) / S.n[1]), c = [lerp(S.p[0], hit[0], 0.6), LV, lerp(S.p[2], hit[2], 0.6)], WR = 0.42;
+      well.surf(10, 40, function (u, v) {
+        var a = v * Math.PI * 2, d = [Math.cos(a), 0, Math.sin(a)];
+        if (u < 0.15) return add(add(S.p, S.n, -0.17), norm3(add(d, S.n, -(d[0] * S.n[0] + d[2] * S.n[2]))), 0.112);
+        var x = c[0] + WR * Math.cos(a), z = c[2] + WR * Math.sin(a);
+        return [x, lerp(Math.max(LV, topY(x, z) - 0.12), LV, (u - 0.2) / 0.8), z];
+      }, function (p, u) { return mix3(hex("#8f8a78"), hex("#cfc8b2"), clamp(1 - u, 0, 1)); });
+      for (var i = 0; i < 32; i++) for (var k = 0; k < 72; k++) {
+        var q = [[i, k], [i + 1, k], [i + 1, k + 1], [i, k], [i + 1, k + 1], [i, k + 1]];
+        q.forEach(function (g) {
+          var r = g[0] / 32 * WR, a = g[1] / 72 * Math.PI * 2, x = c[0] + r * Math.cos(a), z = c[2] + r * Math.sin(a),
+            d1 = Math.sqrt(Math.pow(x - hit[0] - 0.05, 2) + Math.pow(z - hit[2] + 0.04, 2)),
+            col = mix3(hex("#7fb2e2"), hex("#2c5f92"), clamp(d1 / 0.26, 0, 1));
+          col = mix3(col, hex("#e4f1fb"), 0.75 * Math.pow(clamp(1 - d1 / 0.075, 0, 1), 0.6));                         // the sky shining back off it
+          well.v([x, LV, z], [0, 1, 0], col);
+        });
+      }
+      // where the cap is laid while it's off: on the body right behind the filler
+      FILLER = { p: S.p, n: S.n, cap: cap, well: well, rest: onRoof(FILL.x - 0.43, FILL.z + 0.12, 0.08).p };
+      // and where you stand to look straight in
+      var ey = add(add(S.p, S.n, 0.58), [-0.06, 0, 0], 1);
+      WALK["fuel-in"] = { ang: Math.atan2(ey[2], ey[0]) * 180 / Math.PI, dist: Math.sqrt(ey[0] * ey[0] + ey[2] * ey[2]), up: ey[1] + 3.75, aim: S.p };
     })();
 
     /* --- Right fuselage: the parachute (BPRS) cover, a warning sticker (strap covers: on top, above) --- */
@@ -2420,8 +2455,7 @@
     }
     b.box(-0.99, lerp(0.36, 0.99, 0.5), -0.6, 0.01, 0.63, 0.016, hex("#2a2c30"));          // their scale line
     b.box(-0.99, 1.0, -0.78, 0.01, 0.02, 0.36, hex("#c8202a"));                            // full
-    // Filler hose up to the cap on the left, and the fuel line out of the bottom, forward
-    b.rod([-1.7, 0.9, -0.5], [-2.2, 0.85, -0.5], 0.06, BLK);
+    // The fuel line out of the bottom, forward (the filler on top: FILLER)
     b.rod([-1.1, -0.85, 0.3], [-0.2, -1.7, 0.3], 0.025, BLK);
     // Dark footwells either side of the console (carbon), where the pedals are
     b.box(3.35, -1.75, 0, 1.9, 0.04, 2.9, CF);
@@ -3581,6 +3615,7 @@
     });
     M.brake = { L: mesh(BRAKE.L), R: mesh(BRAKE.R) };
     M.oil = { flap: mesh(OIL.flap), stick: mesh(OIL.stick) };
+    M.filler = { cap: mesh(FILLER.cap), well: mesh(FILLER.well) };
     // The lights lit: the lamp glowing in its lens, a soft halo round it, and the white strobe
     M.nav = navLights().map(function (L) {
       var g = new Builder(), h = new Builder(), w = new Builder(), col = L.on;
@@ -3758,6 +3793,7 @@
            doors: { L: { handle: 0, open: 0, want: { handle: 0, open: 0 } }, R: { handle: 0, open: 0, want: { handle: 0, open: 0 } },
                     P: { handle: 1, open: 0, want: { handle: 1, open: 0 } }, B: { handle: 1, open: 0, want: { handle: 1, open: 0 } },
                     N: { handle: 1, open: 0, want: { handle: 1, open: 0 } }, O: { handle: 1, open: 0, want: { handle: 1, open: 0 } }, D: { handle: 1, open: 0, want: { handle: 1, open: 0 } },
+                    C: { handle: 0, open: 0, want: { handle: 0, open: 0 } },                  // the fuel cap: handle = unscrewed, open = off
                     F: { handle: 1, open: 0, want: { handle: 1, open: 0 } }, W: { handle: 1, open: 0, want: { handle: 1, open: 0 } },
                     S: { handle: 1, open: 0, want: { handle: 1, open: 0 } }, E: { handle: 1, open: 0, want: { handle: 1, open: 0 } } } };
     Object.keys(ROUTES).forEach(function (key) {
@@ -4015,21 +4051,32 @@
     m[12] += d[0]; m[13] += d[1]; m[14] += d[2];
     return m;
   }
+  // Where the fuel cap is: unscrewed a turn and a half (the last bit of doing it up in two short
+  // pulls, checking it's tight), then lifted off and laid down behind the filler.
+  var CAP_S = 2.8;
+  function capMat() {
+    var C = st.doors.C, h = C.handle, o = C.open,
+      deg = 12 * ease(clamp(h / 0.12, 0, 1)) + 22 * ease(clamp((h - 0.2) / 0.12, 0, 1)) + 506 * ease(clamp((h - 0.38) / 0.62, 0, 1)),
+      m = hingeTurn({ p: FILLER.p, axis: FILLER.n }, deg), up = 0.04 * deg / 540 + 0.3 * Math.sin(Math.PI * ease(o)),
+      side = ease(clamp((o - 0.3) / 0.7, 0, 1));
+    for (var i = 0; i < 3; i++) m[12 + i] += FILLER.n[i] * up + (FILLER.rest[i] - FILLER.p[i]) * side;
+    return m;
+  }
   // One frame of the doors moving. Returns true while any of them is still moving.
   function stepDoors(dt) {
     var moving = false;
     Object.keys(st.doors).forEach(function (k) {
-      var D = st.doors[k], w = D.want;
+      var D = st.doors[k], w = D.want, HS = k === "C" ? CAP_S : HANDLE_S;
       // The dipstick waits for the oil door to open, and the door for the dipstick to be back in.
       if ((k === "D" && D.open < w.open && st.doors.O.open < 1 && st.doors.O.want.open === 1) ||
           (k === "O" && D.open > w.open && st.doors.D.open > 0 && st.doors.D.want.open === 0)) { moving = true; return; }
       if (D.open < w.open) {
-        if (D.handle < 1) D.handle = Math.min(1, D.handle + dt / HANDLE_S);
+        if (D.handle < 1) D.handle = Math.min(1, D.handle + dt / HS);
         else D.open = Math.min(w.open, D.open + dt / OPEN_S);
       } else if (D.open > w.open) {
         D.open = Math.max(w.open, D.open - dt / CLOSE_S);
       } else if (D.handle !== w.handle) {
-        D.handle = D.handle < w.handle ? Math.min(w.handle, D.handle + dt / HANDLE_S) : Math.max(w.handle, D.handle - dt / HANDLE_S);
+        D.handle = D.handle < w.handle ? Math.min(w.handle, D.handle + dt / HS) : Math.max(w.handle, D.handle - dt / HS);
       }
       if (D.open !== w.open || D.handle !== w.handle) moving = true;
     });
@@ -4040,14 +4087,16 @@
   // The first call stops the engine and starts the walk from a look at the whole airplane.
   // name can also be a list of stops, [{ view, label, s }]: the camera goes to each in turn, shows its
   // label, and stays s seconds once it's there (the last stop has no s: it stays). Looking around by
-  // hand or walking somewhere else ends the list.
-  function walk(name) {
+  // hand or walking somewhere else ends the list. A stop can also work a door once the camera's there
+  // (doors, as for a step; its s seconds count from when that's done). Walking on always puts the fuel cap back.
+  function walk(name, next) {
     var stops = Array.isArray(name) ? name : null;
     if (stops) name = stops[0].view;
     var w = WALK[name];
     if (!st || !el || el.hidden || !w) return;
     if (st.tour) hintEl.classList.remove("on");
     st.tour = null;
+    if (!next) doors({ C: { handle: 0, open: 0 } });
     if (!st.walkCam) {
       var o = WALK.overview;
       st.walkCam = { ang: o.ang, dist: o.dist, up: o.up, aim: o.aim.slice() };
@@ -4300,13 +4349,16 @@
       wc.up += (ww.up - wc.up) * kw;
       for (var wi = 0; wi < 3; wi++) wc.aim[wi] += (ww.aim[wi] - wc.aim[wi]) * kw;
       var tour = st.tour;                            // at a stop on a list: stay its s seconds, then on to the next
-      if (tour && !tour.held && tour.stops.length > 1 && Math.abs(angDiff(wc.ang, ww.ang)) < 1.5 && Math.abs(ww.dist - wc.dist) < 0.06 &&
+      if (tour && !tour.held && (tour.stops.length > 1 || tour.stops[0].doors) && Math.abs(angDiff(wc.ang, ww.ang)) < 1.5 && Math.abs(ww.dist - wc.dist) < 0.06 &&
           Math.abs(ww.up - wc.up) < 0.06 && Math.abs(ww.aim[0] - wc.aim[0]) + Math.abs(ww.aim[1] - wc.aim[1]) + Math.abs(ww.aim[2] - wc.aim[2]) < 0.1) {
-        tour.held = true;
-        setTimeout(function () { if (st && st.tour === tour) walk(tour.stops.slice(1)); }, (tour.stops[0].s || 2) * 1000);
+        if (tour.stops[0].doors && !tour.worked) { tour.worked = true; doors(tour.stops[0].doors); doorsMoving = true; }
+        else {
+          tour.held = true;
+          if (tour.stops.length > 1) setTimeout(function () { if (st && st.tour === tour) walk(tour.stops.slice(1), true); }, (tour.stops[0].s || 2) * 1000);
+        }
       }
       walkDone = Math.abs(angDiff(wc.ang, ww.ang)) < 0.05 && Math.abs(ww.dist - wc.dist) < 0.01 && Math.abs(ww.up - wc.up) < 0.01 &&
-        Math.abs(ww.aim[0] - wc.aim[0]) + Math.abs(ww.aim[1] - wc.aim[1]) + Math.abs(ww.aim[2] - wc.aim[2]) < 0.01;
+        Math.abs(ww.aim[0] - wc.aim[0]) + Math.abs(ww.aim[1] - wc.aim[1]) + Math.abs(ww.aim[2] - wc.aim[2]) < 0.01 && !doorsMoving;
     }
     if (st.zoom !== st.zoomWant) {            // the cockpit zoom easing back out (a new step, Reset view)
       st.zoom += (st.zoomWant - st.zoom) * k(0.3);
@@ -4493,6 +4545,8 @@
         ow = [OIL.n[0] * ok, OIL.n[1] * ok, OIL.n[2] * ok];
       om = mul(planes[0].mat, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ow[0], ow[1], ow[2], 1]));
       draw(M.oil.stick, om);
+      draw(M.filler.cap, mul(planes[0].mat, capMat()));
+      if (st.doors.C.open > 0) draw(M.filler.well, planes[0].mat, { unlit: true });
       if (navOn()) {                               // the lights on: steady colour, white strobe double-flashing
         var tf = (performance.now() / 1000) % 1.3, flash = tf < 0.07 || (tf > 0.18 && tf < 0.25);
         M.nav.forEach(function (N) { draw(N.glow, planes[0].mat, { unlit: true }); });

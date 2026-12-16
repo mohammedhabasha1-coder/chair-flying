@@ -198,7 +198,12 @@ window.CHAIR_FLYING_DATA = {
                 { view: "left-seal", label: "Wing/fuselage seal" }],
               why: "The seal smooths the airflow where the wing meets the body. A torn one adds drag and can flap in flight.",
               situation: "On top, behind the cabin: the fuel filler cap and the fuel sign next to it." },
-            { text: "Fuel cap: check fuel quantity and secure", look: "fuel-cap",
+            { text: "Fuel cap: check fuel quantity and secure",
+              look: [{ view: "fuel-cap", label: "Fuel cap: turn it and take it off", s: 0.5, doors: { C: { handle: 1, open: 1 } } },
+                { view: "fuel-in", label: "Look inside: check the fuel", s: 3 },
+                { view: "fuel-cap", label: "Put it back and turn it tight", s: 0.5, doors: { C: { handle: 0, open: 0 } } },
+                { view: "fuel-cap", label: "Fuel cap: tight and secure" }],
+              view: "fuel-cap",      // (done early, with the cap still off: it goes back on)
               why: "Look in the tank to back up the gauge. A loose cap can let fuel siphon out in flight. Never ask for a top-off: ask for the gallons it takes to get back to 13. The sign by the cap says what it takes: MOGAS or AVGAS 100LL (LL = low lead)." }
           ]
         },
