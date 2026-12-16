@@ -101,6 +101,8 @@
     "left-main":      { ang: -95,  dist: 8,  up: 3,   aim: [0.6, -2.9, -2.6] },
     "left-wing":      { ang: -55,  dist: 22, up: 4.5, aim: [1.2, 1.8, -10] },
     "antennas":       { ang: -122, dist: 11, up: 4.6, aim: [-2.2, 0.4, 0] },      // the roof antennas and the transponder fin under the belly
+    "oat":            { ang: -125.8, dist: 2.08, up: 4.77, aim: [-0.95, 1.17, -1.27] },   // right up close: the outside air temperature probe
+    "static-left":    { ang: -141.8, dist: 2.99, up: 2.12, aim: [-2.35, -1.08, -0.9] },    // right up close: the left static port
     "left-seal":      { ang: -138, dist: 3.4, up: 7.6, aim: [0.2, 2.2, -2.0] },   // on top: the line where the left wing joins the body
     "pitot":          { ang: 64, dist: 9.5, up: 4.2, aim: [1.1, 0.75, 11.6] },       // under the right wing
     "straps":         { ang: 150, dist: 5.0, up: 8.6, aim: [-1.5, 0.4, 0.45] },     // the parachute cover and strap covers
@@ -3665,7 +3667,7 @@
 
   /* ---------------- the scene ---------------- */
 
-  var el = null, canvas, labelsEl, hintEl, resetBtn, fullBtn;
+  var el = null, canvas, labelsEl, hintEl, resetBtn, fullBtn, DRAG_HINT = "Drag to look around · pinch or scroll to zoom";
   var st = null;
   var raf = 0, lastT = 0;
 
@@ -3834,6 +3836,7 @@
     var w = st.walkWant;
     if (!st.free) {
       st.free = true;
+      st.tour = null;
       st.walkWant = w = { ang: w.ang, dist: w.dist, up: w.up, aim: w.aim.slice() };
       resetBtn.hidden = false;
       hintEl.classList.remove("on");
@@ -4035,16 +4038,28 @@
 
   // Preflight walk-around: walk the camera to one of the WALK spots round the parked airplane.
   // The first call stops the engine and starts the walk from a look at the whole airplane.
+  // name can also be a list of stops, [{ view, label, s }]: the camera goes to each in turn, shows its
+  // label, and stays s seconds once it's there (the last stop has no s: it stays). Looking around by
+  // hand or walking somewhere else ends the list.
   function walk(name) {
+    var stops = Array.isArray(name) ? name : null;
+    if (stops) name = stops[0].view;
     var w = WALK[name];
     if (!st || !el || el.hidden || !w) return;
+    if (st.tour) hintEl.classList.remove("on");
+    st.tour = null;
     if (!st.walkCam) {
       var o = WALK.overview;
       st.walkCam = { ang: o.ang, dist: o.dist, up: o.up, aim: o.aim.slice() };
       st.rpm = st.pwrWant = 0;
       canvas.style.touchAction = "none";            // drags on the view move the camera, not the page
+      hintEl.textContent = DRAG_HINT;
       hintEl.classList.add("on");
-      setTimeout(function () { hintEl.classList.remove("on"); }, 5000);
+      setTimeout(function () { if (!st || !st.tour) hintEl.classList.remove("on"); }, 5000);
+    }
+    if (stops) {
+      st.tour = { stops: stops, held: false };
+      if (stops[0].label) { hintEl.textContent = stops[0].label; hintEl.classList.add("on"); }
     }
     st.walkName = name;
     st.free = false;
@@ -4284,6 +4299,12 @@
       wc.dist += (ww.dist - wc.dist) * kw;
       wc.up += (ww.up - wc.up) * kw;
       for (var wi = 0; wi < 3; wi++) wc.aim[wi] += (ww.aim[wi] - wc.aim[wi]) * kw;
+      var tour = st.tour;                            // at a stop on a list: stay its s seconds, then on to the next
+      if (tour && !tour.held && tour.stops.length > 1 && Math.abs(angDiff(wc.ang, ww.ang)) < 1.5 && Math.abs(ww.dist - wc.dist) < 0.06 &&
+          Math.abs(ww.up - wc.up) < 0.06 && Math.abs(ww.aim[0] - wc.aim[0]) + Math.abs(ww.aim[1] - wc.aim[1]) + Math.abs(ww.aim[2] - wc.aim[2]) < 0.1) {
+        tour.held = true;
+        setTimeout(function () { if (st && st.tour === tour) walk(tour.stops.slice(1)); }, (tour.stops[0].s || 2) * 1000);
+      }
       walkDone = Math.abs(angDiff(wc.ang, ww.ang)) < 0.05 && Math.abs(ww.dist - wc.dist) < 0.01 && Math.abs(ww.up - wc.up) < 0.01 &&
         Math.abs(ww.aim[0] - wc.aim[0]) + Math.abs(ww.aim[1] - wc.aim[1]) + Math.abs(ww.aim[2] - wc.aim[2]) < 0.01;
     }

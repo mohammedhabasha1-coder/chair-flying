@@ -116,7 +116,7 @@ window.CHAIR_FLYING_DATA = {
       doSteps: true,  // no quiz: each step is one button you tap to do it, and the 3D airplane does it
       // From the school's Pipistrel Normal Checklist (School Copy), page 1, in its order.
       // view = where the camera walks to round the parked airplane for that part (WALK in scene.js);
-      // on a step, where it goes once that step is done. look = where it stands while you're on a step.
+      // on a step, where it goes once that step is done. look = where it stands while you're on a step (or a list of stops, s = seconds at each).
       // One step per line of the checklist, same order and wording: don't add steps that aren't on it. doors = what a step does to the doors:
       // L or R, handle 1 = turned vertical (unlocked) or 0 = flat (locked), open 1 = up on its pin or 0 = shut.
 
@@ -193,8 +193,9 @@ window.CHAIR_FLYING_DATA = {
           steps: [
             { text: "COM/XPDR antennas: condition and attachment", look: "antennas",
               why: "A loose or broken antenna means weak radio calls or no transponder reply. COM: the white one on the left of the roof (RAMI). XPDR (transponder): the small white fin under the belly. The black one on the roof is the ELT's, and the small white dome is the GPS.",
-              situation: "On top at the left wing root: the thin line where the wing meets the body." },
-            { text: "Wing/fuselage seal: check condition", look: "left-seal",
+              situation: "On the way: the outside air temperature probe, then the static port. Then the left wing root, the thin line where the wing meets the body." },
+            { text: "Wing/fuselage seal: check condition", look: [{ view: "oat", label: "Outside air temperature probe", s: 2 }, { view: "static-left", label: "Static port", s: 2 },
+                { view: "left-seal", label: "Wing/fuselage seal" }],
               why: "The seal smooths the airflow where the wing meets the body. A torn one adds drag and can flap in flight.",
               situation: "On top, behind the cabin: the fuel filler cap and the fuel sign next to it." },
             { text: "Fuel cap: check fuel quantity and secure", look: "fuel-cap",
