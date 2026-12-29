@@ -221,12 +221,20 @@
       Object.keys(idx).forEach(function (k) { getClip(idx[k]); });
     }).catch(function () {});
   }
+  // A download that fails is tried again a few times (a weak connection, or the server restarting).
+  var RETRY = [400, 1200, 2500];
+  function download(file, n) {
+    return fetch("voices/" + file).then(function (r) {
+      if (!r.ok) throw new Error("missing");
+      return r.arrayBuffer();
+    }).catch(function (e) {
+      if (n >= RETRY.length) throw e;
+      return new Promise(function (ok) { setTimeout(ok, RETRY[n]); }).then(function () { return download(file, n + 1); });
+    });
+  }
   function getClip(file) {
     if (!clipFiles[file]) {
-      clipFiles[file] = fetch("voices/" + file).then(function (r) {
-        if (!r.ok) throw new Error("missing");
-        return r.arrayBuffer();
-      });
+      clipFiles[file] = download(file, 0);
       clipFiles[file].catch(function () { delete clipFiles[file]; });
     }
     return clipFiles[file];
@@ -306,11 +314,22 @@
     if (!talking) nextLine();
   }
 
+  // One call made of several recorded pieces (Holding Practice), or read by the device if there are none.
+  // who "teacher" is the walk-through voice: plain, not on the radio. after() runs once it's been said.
+  // rate: how fast, 1 = as recorded (the voice keeps its own pitch).
+  // live: the speed can be changed while it plays (setRate), so it always goes through the browser's player.
+  // begin(ms): told once the recordings are loaded, and in how many ms they start (what moves on the screen keeps time with them).
+  function sayPieces(files, text, who, after, rate, live, begin) {
+    if (!enabled || (!files && !speech)) { if (begin) begin(0); if (after) setTimeout(after, 1500); return; }
+    queue.push({ text: text, who: who, files: files, after: after, rate: rate || 1, live: !!live, begin: begin });
+    if (!talking) nextLine();
+  }
+
   function nextLine() {
     var line = queue.shift();
     if (!line) { talking = false; engineLevel(); return; }
     talking = true; engineLevel();
-    var radio = line.who !== "callout", gen = talkGen;
+    var radio = line.who === "pilot" || line.who === "tower", gen = talkGen;
     if (radio) radioNoise("start");
     var finished = false;
     function done() {
@@ -318,9 +337,60 @@
       finished = true;
       clearTimeout(talkTimer);
       playing = null;
-      if (radio) { radioNoise("end"); if (staticGain) staticGain.gain.setTargetAtTime(0, ctx.currentTime, 0.03); }
+      if (radio) { radioNoise("end"); if (staticGain) { staticGain.gain.cancelScheduledValues(ctx.currentTime); staticGain.gain.setTargetAtTime(0, ctx.currentTime, 0.03); } }
+      if (line.after) line.after();
       // A short gap before the next speaker, like on a real frequency.
       talkTimer = setTimeout(nextLine, queue.length ? 650 : 150);
+    }
+    // Faster or slower than recorded: played by the browser's own player, which keeps the voice's pitch.
+    if (line.files && ctx && (line.rate !== 1 || line.live) && window.Audio) {
+      var els = line.files.map(function (f) {
+        var a = new Audio("voices/" + f);
+        a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = true;
+        a.playbackRate = line.rate;
+        return a;
+      }), at = 0, stopped = false;
+      var play = function () {
+        if (stopped || finished || gen !== talkGen) return;
+        var a = els[at];
+        ctx.createMediaElementSource(a).connect(radio ? radioIn : line.who === "teacher" ? master : cockpitIn);
+        a.onended = function () { at++; if (at < els.length) setTimeout(play, (100 + Math.random() * 120) / line.rate); else done(); };
+        a.play().catch(done);
+      };
+      if (radio) staticGain.gain.setTargetAtTime(0.06, ctx.currentTime + 0.04, 0.1);
+      playing = { onended: done, stop: function () { stopped = true; els.forEach(function (a) { a.pause(); }); },
+        rate: function (r) { line.rate = r; els.forEach(function (a) { a.playbackRate = r; }); } };
+      talkTimer = setTimeout(done, 90000);
+      setTimeout(play, 140);
+      return;
+    }
+    // Recorded pieces, through the radio filter, with a breath between them.
+    if (line.files && ctx) {
+      Promise.all(line.files.map(clipBuffer)).then(function (bufs) {
+        if (finished || !talking || gen !== talkGen) return;
+        var t = ctx.currentTime + 0.14, at = t, all = bufs.map(function (buf) {
+          var src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(radio ? radioIn : line.who === "teacher" ? master : cockpitIn);
+          src.start(at);
+          at += buf.duration + 0.1 + Math.random() * 0.12;             // never quite the same twice
+          return src;
+        });
+        if (line.begin) line.begin(140);
+        playing = { onended: done, stop: function () { all.forEach(function (s) { s.stop(); }); } };
+        var mine = playing;
+        all[all.length - 1].onended = function () { if (mine.onended) mine.onended(); };
+        // A bit more static than in the pattern (a Center far away), rising and falling a little.
+        if (radio) for (var s = t - 0.1; s < at; s += 0.35) staticGain.gain.setTargetAtTime(0.05 + Math.random() * 0.025, s, 0.12);
+        talkTimer = setTimeout(done, (at - t + 2) * 1000);
+      }).catch(function () {
+        if (finished || gen !== talkGen) return;
+        if (line.begin) line.begin(0);
+        // The walk-through keeps to its own voice: with no clip, a quiet pause to read the line, never the computer's voice.
+        if (line.who === "teacher") talkTimer = setTimeout(done, 900 + line.text.split(" ").length * 420);
+        else speakLine(line, done);
+      });
+      return;
     }
     // The recorded clip, through the radio filter.
     if (line.file && ctx) {
@@ -344,12 +414,12 @@
   // No clip for this call: the device's own voice reads it.
   function speakLine(line, done) {
     if (!speech) return done();
-    var radio = line.who !== "callout";
+    var radio = line.who === "pilot" || line.who === "tower";
     var u = new SpeechSynthesisUtterance(line.text);
     var v = line.who === "tower" ? voices.tower : voices.pilot;
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-US";
     var same = voices.tower === voices.pilot;
-    u.rate = line.who === "tower" ? 1.15 : 1.05;
+    u.rate = (line.who === "tower" ? 1.15 : line.who === "teacher" ? 0.9 : 1.05) * (line.rate || 1);
     u.pitch = line.who === "tower" ? (same ? 0.8 : 0.92) : (same ? 1.15 : 1);
     u.onend = done; u.onerror = done;
     // Some browsers never say they've finished: move on after a generous wait.
@@ -363,7 +433,7 @@
     clearTimeout(talkTimer);
     talking = false;
     if (playing) { try { playing.onended = null; playing.stop(); } catch (e) {} playing = null; }
-    if (staticGain) staticGain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+    if (staticGain) { staticGain.gain.cancelScheduledValues(ctx.currentTime); staticGain.gain.setTargetAtTime(0, ctx.currentTime, 0.03); }
     if (speech) speech.cancel();
   }
 
@@ -393,6 +463,12 @@
     // Stop any radio call that's playing (e.g. when you go back a step).
     hush: function () { stopTalking(); engineLevel(); },
     say: say,
+    sayPieces: sayPieces,
+    // A new speed for the line that is playing now (and the rest of its pieces), right away.
+    setRate: function (r) { if (playing && playing.rate) playing.rate(r); },
+    fetchClips: function (files) { files.forEach(getClip); },
+    // Said, and not likely to be said again soon: let go of the unpacked sound (the download is kept), so a long talk doesn't fill the memory.
+    forget: function (file) { delete clipBuffers[file]; },
     // Read a step's words and say the radio part, if it has one.
     // 'Radio: "..."' and 'Read back: "..."' are the pilot; 'Tower: "..."' is Tower; 'Say "..."' is a callout.
     _state: function () {   // for testing only

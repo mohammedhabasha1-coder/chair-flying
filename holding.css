@@ -1,0 +1,379 @@
+/* Holding Practice: the chart and its panel. The shared buttons and cards are in style.css. */
+
+.hbox {
+  position: relative; height: 44vh; min-height: 250px; overflow: hidden; margin: 0 -16px 14px;
+  background: #fff; border-block: 1px solid var(--line);
+}
+.hchart { display: block; position: relative; will-change: transform; width: 100%; height: 100%; touch-action: none; cursor: grab; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; text-rendering: geometricPrecision; shape-rendering: geometricPrecision; user-select: none; -webkit-user-select: none; }
+.hchart:active { cursor: grabbing; }
+.hzoom { position: absolute; right: 8px; top: 8px; display: grid; gap: 6px; }
+.hzoom button { width: 44px; height: 44px; border: 1px solid #9aa7b4; border-radius: 10px; background: #fff; color: #13202e; font-size: 22px; font-weight: 700; cursor: pointer; }
+.hnorth { position: absolute; left: 8px; top: 8px; padding: 3px 7px; border-radius: 8px; background: rgba(255, 255, 255, .85); color: #13202e; font-size: 13px; font-weight: 700; line-height: 1.1; text-align: center; pointer-events: none; }
+.hcredit { position: absolute; right: 0; bottom: 0; padding: 2px 6px; background: rgba(255, 255, 255, .85); color: #45525f; font-size: 11px; pointer-events: none; }
+.hpanel .label { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin-bottom: 4px; }
+
+/* ---------- On the FAA chart (its paper stays white in dark mode too) ---------- */
+.hchart text { fill: #13202e; font-size: 11px; }
+.hpaper { position: absolute; inset: 0; width: 100%; height: 100%; will-change: opacity; transition: opacity .4s ease; }
+.hpaper.faded { opacity: .45; }               /* the hold has to stand out on top */
+.hchart .hspot { fill: rgba(194, 24, 91, .1); stroke: #c2185b; stroke-width: 2; cursor: pointer; }
+.hchart .hspot.apt { fill: rgba(11, 92, 173, .14); stroke: #0b5cad; }
+.hchart .hspot.on { fill: rgba(194, 24, 91, .38); stroke-width: 3; }
+.hchart .hspot.apt.on { fill: rgba(11, 92, 173, .4); }
+.hchart .hspot.htri { fill: rgba(194, 24, 91, .16); stroke-linejoin: miter; stroke-miterlimit: 6; }   /* the chart's own triangle, lit */
+.hchart .hname { fill: #fff; stroke: #c2185b; }
+.hchart .hname.apt { stroke: #0b5cad; }
+.hchart .hname.on { fill: #c2185b; }
+.hchart .hname.apt.on { fill: #0b5cad; }
+.hchart .hnamet { font-weight: 700; }
+.hchart .hnamet.on { fill: #fff; }
+.hnear { margin-top: 10px; }
+.hnear .chip { flex-basis: 22%; min-height: 50px; padding: 6px 4px; }
+
+/* ---------- The hold on top ---------- */
+.hchart .hradial { stroke: #0b5cad; stroke-width: 2; stroke-dasharray: 9 5; }
+.hchart .hside { fill: #0b5cad; }
+.hchart .hsidet { fill: #fff; font-size: 15px; font-weight: 700; }
+/* Waiting for a pick: bigger, with a pulsing ring, so it's clear they can be tapped. */
+.hchart .hsideg.tap { cursor: pointer; }
+.hchart .hsideg.tap .hsidet { font-size: 20px; }
+.hchart .hsideg.tap .hside { stroke: #fff; stroke-width: 2.5; }
+.hchart .hsidehit { fill: transparent; }
+.hchart .hsidering { fill: #0b5cad; fill-opacity: .16; stroke: #0b5cad; stroke-width: 2.5; animation: hsidering 1.3s ease-in-out infinite; }
+@keyframes hsidering { 50% { stroke-opacity: .25; fill-opacity: .4; } }
+@media (hover: hover) { .hchart .hsideg.tap:hover .hside { fill: #e07b00; } }
+@media (prefers-reduced-motion: reduce) { .hchart .hsidering { animation: none; } }
+.hchart .hsideg.good .hside { fill: #1d7a3e; }
+.hchart .hsideg.bad .hside { fill: #c62828; }
+.hchart .htrack { fill: rgba(11, 92, 173, .08); stroke: #0b5cad; stroke-width: 3.5; stroke-linejoin: round; }
+.hchart .hcase.hcase { fill: none; stroke: #fff; stroke-width: 8; stroke-opacity: .9; stroke-linecap: round; stroke-linejoin: round; }
+.hchart .hway { fill: #0b5cad; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; paint-order: stroke; }
+.hchart .htrack.maybe { fill: none; stroke-dasharray: 4 5; stroke-width: 2; }
+.hchart .hinb { stroke: #0b5cad; stroke-width: 5; stroke-linecap: round; }
+.hchart .hinbhead { fill: #0b5cad; }
+.hchart .harrive { stroke: #c2185b; stroke-width: 3; stroke-dasharray: .1 7; stroke-linecap: round; }
+.hchart .hpath { fill: none; stroke: #c2185b; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+/* The airplane (PLANE in holding.js) */
+.hp-shade { fill: #13202e; opacity: .22; }
+.hp-halo { fill: #fff; stroke: #fff; stroke-width: 5; stroke-linejoin: round; }
+.hp-body { fill: #d81b60; stroke: #7a0c36; stroke-width: 1; stroke-linejoin: round; }
+.hp-tip { fill: #fff; stroke: #7a0c36; stroke-width: .8; stroke-linejoin: round; }
+.hp-line { fill: none; stroke: #7a0c36; stroke-width: .7; stroke-linecap: round; }
+.hp-glass { fill: #16324f; stroke: #7a0c36; stroke-width: .6; }
+.hp-prop { fill: none; stroke: #4a5560; stroke-width: 1.8; stroke-linecap: round; }
+.hchart .htag { fill: #fff; stroke: #9aa7b4; }
+.hchart .htagt { font-size: 13px; font-weight: 700; }
+.hchart .hsector { fill: #fff; font-size: 14px; font-weight: 700; }
+/* A computer's chart: labels a fifth bigger (tagK in holding.js) */
+.hchart.big .htagt { font-size: 15.6px; }
+.hchart.big .hsector { font-size: 16.8px; }
+.hchart.big .hfixname { font-size: 13.2px; }
+.hchart .hslice { stroke: #13202e; stroke-width: 1.5; stroke-linejoin: round; }
+/* The wind: its box in the corner, and the arrows that stream over the chart in the walk-through */
+.hchart .hwindbg { fill: #fff; stroke: #0b6fa4; stroke-width: 2.5; }
+.hchart .hwind { fill: none; stroke: #0b6fa4; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.hchart .hwindl { font-size: 13px; font-weight: 700; letter-spacing: .08em; fill: #0b6fa4; }
+.hchart .hwindt { font-size: 23px; font-weight: 800; }
+.hchart .hflow { pointer-events: none; }
+.hchart .hflow path { fill: none; stroke: #0b84c4; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; opacity: .3; animation: hflow 2.2s linear infinite; --flow: .5; }
+.hchart .hflow.strong path { stroke-width: 6; opacity: .55; --flow: .85; }
+@keyframes hflow { 0% { transform: translateY(-38px); opacity: 0; } 25%, 75% { opacity: var(--flow); } 100% { transform: translateY(38px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hchart .hflow path { animation: none; } }
+.hchart .hghost { fill: none; stroke: #5b6b7c; stroke-width: 4; stroke-dasharray: 9 7; stroke-linecap: round; }
+.hchart .hghost-end { fill: #5b6b7c; stroke: #fff; stroke-width: 2; }
+.htip .hrules { margin-top: 12px; }
+.htip ul { margin: 4px 0 0; padding-left: 20px; }
+.htip li { margin: 3px 0; }
+
+.hchart .hcut { stroke: #13202e; stroke-width: 4; stroke-linecap: round; }
+.hchart .hcut.was { stroke: #b3261e; stroke-width: 2; stroke-dasharray: 5 6; }   /* where you had it */
+.hchart .hgrip { fill: #fff; stroke: #13202e; stroke-width: 4; cursor: grab; }
+.hnudge { margin: 0 0 12px; }
+.hnudge .undo-btn { flex: 1; }
+
+/* ---------- Heading indicator ---------- */
+.hdial { display: block; width: min(230px, 70%); margin: 10px auto 0; }
+.hdial .hface { fill: var(--card); stroke: var(--text); stroke-width: 2; }
+.hdial .htick { stroke: var(--text); stroke-width: 2; }
+.hdial .hnum { fill: var(--text); font-size: 13px; font-weight: 700; }
+.hdial .hzone { fill: var(--text); font-size: 12px; font-weight: 600; }
+.hdial .hnose { fill: var(--text); }
+.hdial .hout { stroke: var(--accent); stroke-width: 4; }
+.hdial .houtdot { fill: var(--accent); }
+
+/* ---------- Panel ---------- */
+.hpickrow { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font-weight: 600; }
+.hpickrow select { flex: 1; min-width: 0; min-height: 48px; padding: 0 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); font: inherit; }
+.hclr p { margin: 6px 0; }
+#h-text { font-size: 18px; font-weight: 600; }
+.hrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+/* The notepad: the user's holding clearance form, dark like a kneeboard app in both themes. */
+.hform { background: #131a24; color: #fff; border: 1px solid #4a5f76; padding: 16px 14px 12px; margin: 0 0 12px; }
+.hform-t { text-align: center; font-size: 17px; margin-bottom: 18px; }
+.hline { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 14px; font-size: 16px; line-height: 1; white-space: nowrap; }
+.hline label, .hturns > span { padding-bottom: 6px; }
+.hline input {
+  min-width: 0; width: 0; height: 44px; padding: 14px 4px 2px; border: 0; border-bottom: 1.5px solid #fff; border-radius: 0;
+  background: transparent; color: #8ec5ff; font: 600 17px ui-monospace, Consolas, Menlo, monospace; text-transform: uppercase;
+}
+.hline input:focus, .hform textarea:focus { outline: none; border-color: #4a9be8; box-shadow: 0 1px 0 #4a9be8; }
+.hturns { display: flex; align-items: flex-end; gap: 2px; }
+.hturns button { display: flex; align-items: flex-end; min-height: 44px; padding: 16px 6px 6px; border: 0; background: none; color: #fff; font: inherit; line-height: 1; position: relative; cursor: pointer; }
+.hturns button[aria-pressed="true"]::after { content: ""; position: absolute; inset: 9px -1px -1px; border: 2.5px solid #8ec5ff; border-radius: 50%; }
+.hturns button:focus-visible { outline: 2px solid #4a9be8; }
+.hform textarea { display: block; width: 100%; min-height: 84px; resize: vertical; padding: 8px 4px; border: 0; background: transparent; color: #8ec5ff; font: 600 17px ui-monospace, Consolas, Menlo, monospace; }
+.hform textarea::placeholder { color: #8494a6; font: 400 14px sans-serif; }
+@media (max-width: 420px) { .hline { font-size: 14px; gap: 5px; } .hturns button { padding-inline: 4px; } }
+.htip { background: var(--accent-soft); }
+.hentry { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 10px; }
+.hentry li { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: start; }
+.hentry b { padding: 2px 0; border-radius: 12px; color: #fff; font-size: 14px; text-align: center; }
+.hask { font-size: 19px; font-weight: 700; margin: 14px 0 12px; }
+.hgood { background: var(--ok-soft); border-color: var(--ok); }
+.hbad { background: var(--bad-soft); border-color: var(--bad); }
+.hfly p { margin: 0 0 10px; min-height: 48px; }
+.hfly .stats > div { flex: 1; font-size: 14px; color: var(--muted); }
+.hfly .stats b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* On a phone the chart stays on screen while you scroll the questions. */
+@media (max-width: 899px) {
+  body.holding .hbox { position: sticky; top: 0; z-index: 4; height: 38vh; min-height: 220px; box-shadow: 0 5px 9px 3px var(--bg); }   /* (what scrolls under it fades out) */
+}
+/* Wide screens: the chart on the left, the steps beside it. */
+@media (min-width: 900px) {
+  body.holding #app { max-width: none; height: 100vh; padding-bottom: 16px; display: flex; flex-direction: column; }
+  body.holding .hgrid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 18px; }
+  body.holding .hbox { height: auto; margin: 0; border: 1px solid var(--line); border-radius: var(--radius); }
+  body.holding .hpanel { overflow-y: auto; padding: 0 4px 16px; }
+  /* Scrolled down, the top edge fades out instead of cutting a line in half. */
+  @supports (animation-timeline: scroll()) {
+    body.holding .hpanel::before { content: ""; display: block; position: sticky; top: 0; z-index: 3; height: 22px; margin: 0 -4px -22px; background: linear-gradient(var(--bg) 15%, transparent); pointer-events: none; animation: hfade linear both; animation-timeline: scroll(nearest); animation-range: 0 24px; }
+    @keyframes hfade { from { opacity: 0; } to { opacity: 1; } }
+  }
+}
+
+.hfour .chip { flex-basis: 20%; padding: 8px 4px; }
+.hpanel [hidden] { display: none; }
+
+/* The airplane when it's off the screen: a marker on the edge pointing to it. Tap it to go there. */
+.hchart .hpin { cursor: pointer; }
+.hchart .hpin-ring { fill: #fff; stroke: #c2185b; stroke-width: 3; filter: drop-shadow(0 1px 3px rgba(0,0,0,.35)); }
+.hchart .hpin-point { fill: #c2185b; stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
+.hchart .hcut { cursor: grab; }
+.hchart .hpin-hold { fill: none; stroke: #0b5cad; stroke-width: 3; }
+.hchart .hpin-fix { fill: #0b5cad; }
+
+/* Walk me through it: what the voice is talking about, lit up on the chart. */
+.hwalk-go { margin-top: 6px; }
+.hwalk { background: var(--accent-soft); }
+.hwalk .label span { float: right; font-weight: 600; opacity: .7; }
+.hwalk-t { font-size: 19px; line-height: 1.4; font-weight: 600; margin: 6px 0 12px; min-height: 2.8em; }
+.hwalk-f { margin: -4px 0 12px; font-weight: 700; color: var(--accent); }
+.hwalk .hrow { flex-wrap: wrap; }
+.hwalk .undo-btn[disabled] { opacity: .4; }
+@media (max-width: 899px) { .hwalk .hrow { gap: 7px; } .hwalk .undo-btn { flex: 1 1 auto; padding-left: 9px; padding-right: 9px; } }
+@keyframes hlit-pulse { 0%, 100% { stroke-opacity: 1; stroke-width: 4; } 50% { stroke-opacity: .45; stroke-width: 7; } }
+@keyframes hlit-in { from { opacity: 0; } to { opacity: 1; } }
+.hchart .hlit-ring { fill: rgba(255, 193, 7, .18); stroke: #f59e0b; stroke-width: 4; animation: hlit-pulse 1.4s ease-in-out infinite, hlit-in .5s; }
+.hchart .hlit-way { fill: #f59e0b; fill-opacity: .22; stroke: #f59e0b; stroke-width: 2; stroke-opacity: .6; animation: hlit-in .6s; }
+.hchart .hlit-line { fill: none; stroke: #e07b00; stroke-width: 5; stroke-linecap: round; animation: hlit-in .5s; }
+.hchart .hcase.hlit-line { stroke: #fff; stroke-width: 10; }
+.hchart .hlit-head { fill: #e07b00; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; animation: hlit-in .5s; }
+.hchart .hlit-glow { fill: none; stroke: #f59e0b; stroke-width: 9; stroke-opacity: .75; stroke-linecap: round; stroke-linejoin: round; animation: hlit-in .5s; }
+.hchart .hlit-ghost { stroke: #e07b00; stroke-width: 3.5; stroke-dasharray: 10 7; stroke-linecap: round; animation: hlit-in .5s; }
+
+/* The entry sections step: what's left to do. */
+.hsteps { list-style: none; padding: 0; margin: 0 0 12px; counter-reset: hs; }
+.hsteps li { counter-increment: hs; padding: 7px 10px 7px 40px; position: relative; color: var(--muted, #5b6b7c); border-radius: 10px; }
+.hsteps li::before { content: counter(hs); position: absolute; left: 10px; top: 6px; width: 22px; height: 22px; border-radius: 50%; background: #d9e2ec; color: #13202e; font-weight: 700; font-size: 13px; text-align: center; line-height: 22px; }
+.hsteps li.on { color: inherit; font-weight: 700; background: var(--accent-soft); }
+.hsteps li.on::before { background: #0b5cad; color: #fff; }
+.hsteps li.done { text-decoration: line-through; }
+.hsteps li.done::before { content: "✓"; background: #1d7a3e; color: #fff; }
+.hchart .hlit-swing { stroke: #e07b00; stroke-width: 5; stroke-linecap: round; }
+.hchart .hlit-arc { fill: none; stroke: #e07b00; stroke-width: 3; stroke-dasharray: 2 5; stroke-linecap: round; }
+.hchart .hlit-late { animation: hlit-in .6s 2.4s backwards; }
+.hchart .hlit-slice { fill-opacity: .42; stroke: #fff; stroke-width: 2; animation: hlit-in .6s; }
+
+/* How fast the clearance is played: − 100% + */
+.hspeed { display: inline-flex; align-items: center; gap: 6px; }
+.hspeed .undo-btn { min-width: 44px; font-size: 20px; padding-left: 0; padding-right: 0; }
+.hspeed .undo-btn[disabled] { opacity: .4; }
+.hspeed-l { font-weight: 600; margin-left: 4px; }
+.hspeed b { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* Naming the entry sections: say what to do on the chart, and make the slices to tap pulse. */
+.hbanner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 6; background: #0b5cad; color: #fff;
+  font-size: 18px; font-weight: 600; padding: 10px 18px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.35);
+  white-space: nowrap; pointer-events: none; animation: hbanner-in .35s ease-out; }
+@keyframes hbanner-in { from { opacity: 0; transform: translate(-50%, -8px); } }
+.hchart .hslice.tapme { stroke: #fff; stroke-width: 2.5; stroke-dasharray: 7 5; animation: htapme 1.3s ease-in-out infinite; }
+@keyframes htapme { 50% { fill-opacity: .5; } }
+.htapnow { border: 2px solid #0b5cad; }
+.hbanner.good { background: #1d7a3e; }
+.hbanner.bad { background: #b45309; }
+.hfinger { position: absolute; z-index: 5; font-size: 40px; line-height: 1; pointer-events: none; margin: -4px 0 0 -14px;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+.hfinger.tap { animation: hfinger-tap 1.4s ease-in-out; }
+@keyframes hfinger-tap { 0%, 35% { transform: translateY(14px); } 50% { transform: translateY(2px) scale(.88); } 62%, 100% { transform: translateY(14px); } }
+.hchart .hslice.hflash { animation: hflash .9s ease-out; }
+@keyframes hflash { 0% { fill-opacity: .85; } 100% { } }
+.hchart .hslabel { transform-box: fill-box; transform-origin: center; }
+.hchart .hslabel.hpop { animation: hpop .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes hpop { 0% { transform: scale(.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hbanner, .hchart .hslice.tapme, .hfinger.tap, .hchart .hslice.hflash, .hchart .hslabel.hpop { animation: none; } }
+
+/* Back and forth between the steps, by the counter. */
+body.holding .seg-head .counter { display: inline-flex; align-items: center; gap: 6px; }
+.hstepnav { min-width: 44px; min-height: 40px; padding: 0; font-size: 22px; line-height: 1; }
+.hstepnav[disabled] { opacity: .35; }
+.hchart .hlit-trail { animation: none; }   /* drawn again every frame as it grows: no fade */
+.miss .ph { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.miss .hmiss-go { text-transform: none; letter-spacing: 0; font-size: 13px; padding: 6px 10px; }
+.hmiss-walk { margin-top: 10px; }
+/* Your wrong pick, when going over a mistake at the end: red and dashed, beside the right answer. */
+.hchart .hwrong .hlit-line:not(.hcase) { stroke: #c62828; stroke-dasharray: 10 7; }
+.hchart .hwrong .hlit-head { fill: #c62828; }
+.hchart .hlit-windbox { fill: none; }
+
+/* Try any entry: the airplane you drag, what it means, and the HSI (dark in both themes, like the real one). */
+.hchart .hgrab { fill: transparent; cursor: grab; }
+.hchart .hgrab.hsidering { fill: #c2185b; stroke: #c2185b; cursor: grab; }
+.hfree-name { font-size: 24px; font-weight: 800; margin: 2px 0 6px; }
+.hfree-name::before { content: ""; display: inline-block; width: 16px; height: 16px; margin-right: 9px; border-radius: 5px; background: var(--entry); }
+.hfree #e-why { margin: 0; min-height: 4.5em; }
+.hfree #e-key { margin: 0; min-height: 3em; }
+.hfree-head { position: relative; }
+.hfree-clock { position: absolute; right: 0; top: 0; color: var(--muted); }
+.hfree-clock b { color: var(--text); font-variant-numeric: tabular-nums; }
+/* On a phone the HSI sits beside the entry's name, so it's on screen while you drag. */
+@media (max-width: 899px) {
+  .hfree { display: grid; grid-template-columns: 168px 1fr; column-gap: 14px; align-items: center; }
+  .hfree-hsi { grid-row: 1; grid-column: 1; }
+  .hfree-head { grid-row: 1; grid-column: 2; }
+  .hfree #e-why, .hfree #e-key { grid-column: 1 / -1; }
+  .hfree-hsi .hsi { width: 168px; margin: 0 0 8px; }
+  .hsi-names { display: none; }
+  .hfree-clock { position: static; }
+  .hfree #e-why { min-height: 6em; }
+  .hfree-name { font-size: 20px; }
+  .hfree-go .big-btn { font-size: 16px; }
+}
+.hfree-go { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hfree-go .big-btn { margin-bottom: 8px; padding-inline: 8px; text-align: center; }
+.hfree-row { margin: 0 0 14px; }
+.hfree-row .undo-btn { flex: 1; }
+.hfree-row .undo-btn[disabled] { color: var(--muted); border-style: dashed; cursor: default; }   /* (the entrance animation holds opacity at full) */
+.hsi { display: block; width: min(290px, 84%); margin: 4px auto 8px; font-family: "Segoe UI", system-ui, sans-serif; }
+.hsi-face { fill: #10161d; stroke: #5b6b7c; stroke-width: 3; }
+.hsi-zones path { opacity: .62; }
+.hsi-names text { fill: #fff; stroke: #10161d; stroke-width: 3.5; stroke-linejoin: round; paint-order: stroke; font-size: 12px; font-weight: 700; }
+.hsi-tick { stroke: #fff; stroke-width: 1.8; }
+.hsi-num { fill: #fff; font-size: 14px; font-weight: 700; }
+.hsi-crs { fill: none; stroke: #ff6fb1; stroke-width: 5; stroke-linecap: round; }
+.hsi-head { fill: #ff6fb1; }
+.hsi-tail { fill: #10161d; stroke: #ff6fb1; stroke-width: 4; }
+.hsi-dot { fill: none; stroke: #fff; stroke-width: 1.4; }
+.hsi-to { fill: #fff; }
+.hsi-own { fill: none; stroke: #ffd54a; stroke-width: 3.5; stroke-linecap: round; }
+.hsi-nose { fill: #ffd54a; }
+.hsi-box { fill: #10161d; stroke: #5b6b7c; stroke-width: 1.5; }
+.hsi-hdg { fill: #fff; font-size: 17px; font-weight: 700; }
+/* While it's walked through, the walk-through's own words take the place of the rest. */
+.walking #e-why, .walking #e-key, .walking .hfree-go, .walking .hfree-row, .walking #e-stats { display: none; }
+.walking .hfree-name { display: none; }
+.hsi.tail .hsi-tail { animation: hsi-tail 1s ease-in-out infinite; }
+@keyframes hsi-tail { 50% { r: 10px; stroke: #ffd54a; stroke-width: 6; } }
+@media (prefers-reduced-motion: reduce) { .hsi.tail .hsi-tail { animation: none; stroke: #ffd54a; r: 8px; } }
+
+/* ---------- The VOR (holding-vor.js): needle, course knob, TO/FROM flag. Dark in both themes, like the real one. ---------- */
+.vor-svg { display: block; width: 100%; height: auto; outline: none; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; text-rendering: geometricPrecision; shape-rendering: geometricPrecision; }
+.vor.held .vor-svg { cursor: grabbing; }
+.vor-svg text { pointer-events: none; }
+.vor-radio { fill: #0b1015; stroke: #43505d; stroke-width: 1.5; }
+.vor-lcd { fill: #ffb84d; font: 700 16.5px ui-monospace, Consolas, Menlo, monospace; }
+.vor-lcds { fill: #93a4b5; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-anchor: end; }
+.vor-morse { fill: #93a4b5; }
+.vor-morse .on { fill: #ffb84d; stroke: #ffb84d; stroke-width: 2; }
+.vor-case { stroke: #06090b; stroke-width: 1.5; }
+.vor-svg:focus-visible .vor-case { stroke: #ffd54a; stroke-width: 3; }
+.vor-screw circle { fill: #5d6873; stroke: #0e1215; stroke-width: 1.2; }
+.vor-screw path { fill: none; stroke: #0e1215; stroke-width: 1.8; stroke-linecap: round; }
+.vor-rim { fill: #06090c; stroke: #66727e; stroke-width: 1.6; }
+.vor-t10 { fill: none; stroke: #fff; stroke-width: 1.9; }
+.vor-t5 { fill: none; stroke: #b9c5d0; stroke-width: 1.1; }
+.vor-nums text { fill: #fff; font-size: 15px; font-weight: 700; text-anchor: middle; }
+.vor-face { stroke: #2c3843; stroke-width: 1.5; }
+.vor-dots circle { fill: #fff; }
+.vor-dots circle:first-child { fill: none; stroke: #fff; stroke-width: 1.7; }
+.vor-flag rect { fill: #070b0f; stroke: #2f3b46; stroke-width: 1.2; }
+.vor-flag path, .vor-flag text { fill: #33404b; }
+.vor-flag text { font-size: 13.5px; font-weight: 800; text-anchor: middle; }
+.vor[data-flag="TO"] [data-f="TO"] rect, .vor[data-flag="FROM"] [data-f="FROM"] rect { fill: #fff; stroke: #fff; }
+.vor[data-flag="TO"] [data-f="TO"] :is(path, text), .vor[data-flag="FROM"] [data-f="FROM"] :is(path, text) { fill: #0a0f14; }
+.vor-off { visibility: hidden; }
+.vor-off rect { fill: #d32626; }
+.vor-off text { fill: #fff; font-size: 12.5px; font-weight: 800; text-anchor: middle; }
+.vor[data-flag="OFF"] .vor-off { visibility: visible; }
+.vor-needle path { fill: none; stroke-linecap: round; }
+.vor-glow { stroke: #000; stroke-opacity: .55; stroke-width: 8; }
+.vor-bar { stroke: #3fe07d; stroke-width: 4.4; }
+.vor-zoom { visibility: hidden; }
+.vor.zoomed .vor-zoom { visibility: visible; }
+.vor-zoom rect { fill: #ffd54a; stroke: #06090c; stroke-width: 1.2; }
+.vor-zoom text { fill: #0a0f14; font-size: 11.5px; font-weight: 800; text-anchor: middle; }
+.vor-tail { fill: #93a4b5; }
+.vor-index { fill: #ffd54a; stroke: #06090c; stroke-width: 1; stroke-linejoin: round; }
+.vor-box { fill: #06090c; stroke: #ffd54a; stroke-width: 1.6; }
+.vor-obs { fill: #ffd54a; font: 700 19px ui-monospace, Consolas, Menlo, monospace; text-anchor: middle; }
+.vor-name { fill: #fff; font-size: 10.5px; font-weight: 800; letter-spacing: .03em; text-anchor: middle; }
+.vor-well { fill: #090c0f; }
+.vor-ridge { fill: none; stroke: #0c1013; stroke-width: 2.2; }
+.vor-mark { fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; }
+.vor-cap { fill: #1f262d; fill-opacity: .55; stroke: #000; stroke-opacity: .4; stroke-width: 1; }
+.vor-hint { fill: none; stroke: #ffd54a; stroke-width: 3; opacity: 0; }
+/* Pointing at a part of it. */
+.vor[data-point="knob"] .vor-hint { animation: vor-point 1.3s ease-in-out infinite; }
+.vor[data-point="flag"] .vor-flag rect { stroke: #ffd54a; stroke-width: 2.5; animation: vor-point 1.3s ease-in-out infinite; }
+.vor[data-point="needle"] .vor-glow { stroke: #ffd54a; stroke-width: 12; animation: vor-point 1.3s ease-in-out infinite; }
+@keyframes vor-point { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .vor .vor-hint, .vor .vor-flag rect, .vor .vor-glow { animation: none !important; } .vor[data-point="knob"] .vor-hint { opacity: 1; } }
+/* Its own step: the instrument with its buttons beside it, and what it reads in words. */
+.vor-set { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 14px; align-items: center; margin: 0 0 10px; }
+.vor-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.vor-keys .label, .vor-keys .vor-wide { grid-column: 1 / -1; margin: 0; }
+.vor-keys .undo-btn { min-height: 48px; padding: 0 2px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.vor-keys .vor-wide { min-height: 54px; line-height: 1.25; }
+.vor-wide span { display: block; font-size: 13px; font-weight: 600; color: var(--muted); }
+@media (max-width: 899px) { .vor-keys { gap: 7px; } .vor-keys .undo-btn { min-height: 44px; } .vor-keys .vor-wide { min-height: 50px; } }
+.vor-say { margin: 0 0 12px; min-height: 2.8em; }
+@media (max-width: 899px) { .vorwalk #h-vorend { display: none; } }
+@media (max-width: 899px) and (max-height: 740px) { .vorwalk .vor-say { display: none; } .vorwalk .vor-set .vor { width: 168px; margin: 0 auto; } }
+/* After that: in a corner of the chart, or beside its words in the panel on a small screen. */
+.vor-pad { position: absolute; z-index: 3; width: clamp(196px, 25%, 244px); padding: 6px; border-radius: 18px; background: rgba(255, 255, 255, .92); box-shadow: 0 3px 14px rgba(0, 0, 0, .38); }
+.vor-pad[data-c="tl"] { left: 46px; top: 10px; }
+.vor-pad[data-c="tr"] { right: 62px; top: 10px; }
+.vor-pad[data-c="bl"] { left: 10px; bottom: 24px; }
+.vor-pad[data-c="br"] { right: 10px; bottom: 24px; }
+.vor-min { position: absolute; right: -8px; top: -8px; z-index: 1; min-width: 30px; height: 30px; padding: 0; border: 1px solid #9aa7b4; border-radius: 15px; background: #fff; color: #13202e; font-size: 19px; font-weight: 700; line-height: 1; cursor: pointer; }
+.vor-pad.min { width: auto; padding: 0; background: none; box-shadow: none; }
+.vor-pad.min .vor { display: none; }
+.vor-pad.min .vor-min { position: static; height: 40px; padding: 0 16px; border-radius: 20px; font-size: 15px; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+.vor-row { display: grid; grid-template-columns: 158px minmax(0, 1fr); gap: 14px; align-items: center; margin: 0 0 12px; }
+.vor-row .vor-say { margin: 0; }
+.vor-row:not([hidden]) ~ .hfly .vor-tip { display: none; }                /* (it's beside the instrument already) */
+.vor-lent { width: 176px; margin: 10px auto 0; }
+@media (max-height: 740px) { .vor-lent { width: 150px; } }
+.hfly .vor-tip { min-height: 2.8em; font-weight: 600; color: var(--accent); }
+/* On the chart: the course it's set to, and the station. */
+.hchart .hobs { fill: none; stroke: #00a152; stroke-width: 4; stroke-linecap: round; }
+.hchart .hcase.hobs { stroke: #fff; stroke-width: 9; }
+.hchart .hfan { fill: none; stroke: #00a152; stroke-width: 2; stroke-linecap: round; opacity: .75; }
+.hchart .hcase.hfan { stroke: #fff; stroke-width: 5; opacity: .6; }
+.hchart .hobs-head { fill: #00a152; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; paint-order: stroke; }
+.hchart .hstation { fill: rgba(0, 161, 82, .16); stroke: #00a152; stroke-width: 3; }
+.hchart .hwrong .hobs:not(.hcase) { stroke: #c62828; stroke-dasharray: 10 7; }
+.hchart .hwrong .hobs-head { fill: #c62828; }
+.hfree-hsi .vor { width: min(290px, 78%); margin: 4px auto 10px; }
+@media (max-width: 899px) { .hfree-hsi .vor { width: 168px; margin: 0 0 8px; } }

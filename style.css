@@ -116,6 +116,12 @@ h3 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: v
 .big-btn:disabled { cursor: default; }
 
 .step-btn { font-weight: 500; font-size: 17px; }
+/* The walk-around: what a tap on the step's card does, like the cockpit's own button (Checked; Next while the camera shows what the step did) */
+.step-btn:has(.go) { overflow: clip; }              /* (clip, not hidden: the button inside keeps to the bottom edge of the panel while there's more below) */
+.step-btn .go { display: block; position: sticky; bottom: 4px; margin-top: 10px; padding: 9px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: 16px; font-weight: 700; text-align: center;
+  box-shadow: 0 -9px 9px 1px var(--card), 0 14px 0 8px var(--card); }            /* (its words fade out behind it, and none show under it) */
+.step-btn.right .go { background: var(--ok); color: #fff; margin-right: -30px; box-shadow: 0 -9px 9px 1px var(--ok-soft), 0 14px 0 8px var(--ok-soft); }
+.step-btn.right:has(.go)::after { top: 24px; }
 
 .card {
   background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
@@ -127,6 +133,23 @@ h3 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: v
 @keyframes flash { from { background: var(--accent-soft); } }
 @media (prefers-reduced-motion: reduce) { .situation.updated { animation: none; } }
 .situation .label { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin-bottom: 4px; }
+/* Repeat: the step once more, right under Checked. Both keep to the panel's bottom edge while there's more below */
+.again-btn { display: block; position: sticky; bottom: 0; z-index: 1; width: 100%; min-height: 44px; margin: 0 0 10px; padding: 8px 12px; border: 2px solid var(--accent); border-radius: 12px; background: var(--card); color: var(--accent); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.again-btn span { font-size: 19px; line-height: 1; }
+.again-btn:active { transform: scale(.98); }
+#app:has(.again-btn) .step-btn .go { bottom: 52px; }
+/* A step's bonus, something that isn't on the checklist: a small button under the step, in another color, and its card */
+.bonus-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin: 0 0 10px; padding: 8px 12px; border: 1.5px dashed #c9971c; border-radius: var(--radius); background: none; color: inherit; font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.bonus-btn b { flex: none; padding: 2px 8px; border-radius: 999px; background: #ffd60a; color: #14181c; font-size: 12px; }
+.bonus-btn:active { transform: scale(.98); }
+.bonus-pill { display: none; margin: 0 auto 0 8px; min-height: 34px; padding: 4px 11px; border: 1.5px solid #ffd60a; border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.bonus-pill.on { background: #ffd60a; color: #14181c; }
+@media (max-width: 699px) { .bonus-pill { display: block; } }      /* (on a phone the button under the step is out of sight: this one's beside the section's name) */
+.bonus-card { border-left: 5px solid #ffd60a; }
+.bonus-card .label { margin-bottom: 4px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #8a6400; }
+@media (prefers-color-scheme: dark) { .bonus-card .label { color: #ffd60a; } }
+.bonus-card p { margin: 4px 0 10px; font-size: 15px; line-height: 1.45; }
+.bonus-card .bonus-btn { justify-content: center; margin: 0; border-style: solid; }
 
 .problem-card { border-left: 5px solid var(--warn); background: var(--warn-soft); }
 .problem-card .label { color: var(--warn); }
@@ -340,8 +363,9 @@ body.flying #app { padding-top: 0; }
   box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
 }
 .scene-reset[hidden] { display: none; }
-.scene-full-btn {
-  position: absolute; left: 8px; top: 8px; border: 0; border-radius: 8px; padding: 5px 9px; cursor: pointer;
+.scene-btns { position: absolute; left: 8px; top: 8px; display: flex; gap: 6px; z-index: 2; }
+.scene-full-btn, .free-btn {
+  border: 0; border-radius: 8px; padding: 5px 9px; cursor: pointer;
   background: rgba(15, 20, 26, .6); color: #fff; font-size: 12px; font-weight: 700;
 }
 /* Full screen: the 3D view covers the page. */
@@ -351,9 +375,28 @@ body.scene-full .scene-box { height: 100%; border-radius: 0; border: 0; }
 .scene-hint {
   position: absolute; left: 50%; bottom: 10px; transform: translate(-50%, 6px); pointer-events: none;
   padding: 5px 11px; border-radius: 999px; background: rgba(15, 20, 26, .72); color: #fff;
-  font-size: 12px; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity .4s ease, transform .4s ease;
+  font-size: 12px; font-weight: 600; width: max-content; max-width: calc(100vw - 20px); box-sizing: border-box; text-align: center; text-wrap: balance; opacity: 0; transition: opacity .4s ease, transform .4s ease;
 }
+/* The yellow light round the part you're checking (scene.js: drawMark) */
+.scene-mark { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; overflow: hidden; }
+.scene-mark.on { opacity: 1; animation: mark-pulse 1.5s ease-in-out infinite; }
+.scene-mark path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.scene-mark .mk-glow { stroke: rgba(255, 213, 74, .3); stroke-width: 13; }
+.scene-mark .mk-area { fill: rgba(255, 213, 74, .13); }
+.scene-mark .mk-line { stroke: #ffd54a; stroke-width: 3; }
+.scene-mark text { fill: #ffd54a; font-size: 14px; font-weight: 700; paint-order: stroke; stroke: rgba(13, 18, 24, .9); stroke-width: 5px; stroke-linejoin: round; }
+@keyframes mark-pulse { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .scene-mark.on { animation: none; } }
+.done-list li[data-again] { cursor: pointer; }
+body.cockpit .scene-mark { display: none; }
 .scene-hint.on { opacity: 1; transform: translate(-50%, 0); }
+/* While the airplane is made ready (only if that takes more than a moment) */
+.scene-wait { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(13, 22, 32, .62); animation: wait-in .25s .2s both; }
+.scene-wait > div { width: min(280px, 76vw); padding: 18px 20px 20px; border-radius: 16px; background: var(--card); color: var(--text); text-align: center; box-shadow: 0 10px 40px rgba(0, 0, 0, .35); }
+.scene-wait span { display: block; height: 6px; margin-top: 14px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.scene-wait small { display: block; margin-top: 10px; min-height: 1.2em; font-size: 12.5px; color: var(--muted); }
+.scene-wait i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--accent); transition: width .5s; }
+@keyframes wait-in { from { opacity: 0; } }
 .tm-skip {
   position: absolute; top: 8px; right: 8px; border: 0; border-radius: 8px; padding: 5px 9px; cursor: pointer;
   background: rgba(255, 255, 255, .92); color: #15191d; font-size: 12px; font-weight: 700;
@@ -392,10 +435,37 @@ body.flying #app .big-btn.right { padding-right: 44px; }
 body.flying #app .undo-btn { min-height: 38px; font-size: 14px; }
 body.flying #app .seg-head { min-height: 38px; margin: 0 0 8px; }
 body.flying #app .seg-head h2 { margin: 0; line-height: 1.2; }
+@media (max-width: 699px) and (max-height: 740px), (max-height: 559px) {      /* a phone's browser with its bars, or a phone held sideways: less air, so the step's title is in view above its strip */
+  body.flying:not(.pattern) #app .progress { margin-bottom: 7px; }
+  body.flying:not(.pattern) #app .seg-head { min-height: 34px; margin-bottom: 6px; }
+  body.flying:not(.pattern) #app .seg-head h2 { font-size: 17px; }
+  body.flying:not(.pattern) #app .undo-btn { min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
+  body.flying:not(.pattern) #app .situation { font-size: 14px; padding: 6px 12px; margin-bottom: 8px; }
+  body.flying:not(.pattern) #app .situation .label { display: none; }
+  body.flying:not(.pattern) #app .step-btn { padding-top: 8px; padding-bottom: 8px; line-height: 1.35; }
+}
 /* What's drawn on the view keeps to the part the panel leaves clear (--clear-r, --clear-b: scene.js) */
-body.flying .scene-full-btn { top: auto; left: calc(env(safe-area-inset-left) + 10px); bottom: calc(var(--clear-b, 0px) + 10px); font-size: 13px; padding: 8px 11px; }
+body.flying .scene-btns { top: auto; left: calc(env(safe-area-inset-left) + 10px); bottom: calc(var(--clear-b, 0px) + 10px); }
+body.flying .scene-btns button { font-size: 13px; padding: 8px 11px; }
+/* The free camera (freecam.js): its button, the thumb pad, the two lift buttons and the line that says how it works */
+.free-btn { white-space: nowrap; }
+.free-btn svg { width: 17px; height: 17px; margin: -3px 5px -4px 0; fill: currentColor; }
+.free-btn[hidden], .free-ctl[hidden] { display: none; }
+body .free-btn.on { background: #ffd60a; color: #14181c; }
+@media (max-width: 479px) { .ck-top .free-btn span, .scene-reset span { display: none; } }
+.free-ctl { --fr: var(--clear-r, 0px); --fb: var(--clear-b, 0px); position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.free-pad, .free-lift { display: none; position: absolute; bottom: calc(var(--fb) + 56px); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.free-touch .free-pad { display: block; pointer-events: auto; left: calc(env(safe-area-inset-left) + 14px); width: 112px; height: 112px; border-radius: 50%; background: rgba(13, 20, 28, .38); border: 2px solid rgba(255, 255, 255, .55); box-sizing: border-box; }
+.free-pad i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: rgba(255, 255, 255, .82); box-shadow: 0 1px 5px rgba(0, 0, 0, .4); }
+.free-touch .free-lift { display: grid; gap: 8px; right: calc(max(var(--fr), env(safe-area-inset-right)) + 14px); }
+.free-lift button { pointer-events: auto; touch-action: none; width: 50px; height: 50px; border: 2px solid rgba(255, 255, 255, .55); border-radius: 14px; background: rgba(13, 20, 28, .5); color: #fff; font-size: 17px; }
+.free-lift button:active { background: #ffd60a; color: #14181c; }
+.free-help { position: absolute; left: calc((100% - var(--fr)) / 2); top: calc(env(safe-area-inset-top) + 58px); transform: translate(-50%, -6px); box-sizing: border-box; width: max-content; max-width: calc(100% - var(--fr) - 20px); padding: 7px 13px; border-radius: 12px; background: rgba(13, 20, 28, .84); color: #fff; font-size: 13px; font-weight: 600; text-align: center; text-wrap: balance; opacity: 0; transition: opacity .3s ease, transform .3s ease; }
+.free-help.on { opacity: 1; transform: translate(-50%, 0); }
 body.flying .scene-reset { right: calc(var(--clear-r, 0px) + 10px); bottom: calc(var(--clear-b, 0px) + 10px); padding: 8px 11px; }
-body.flying .scene-hint { left: calc((100% - var(--clear-r, 0px)) / 2); bottom: calc(var(--clear-b, 0px) + 54px); }
+body.flying .scene-hint { max-width: calc(100% - var(--clear-r, 0px) - 20px); left: calc((100% - var(--clear-r, 0px)) / 2); bottom: calc(var(--clear-b, 0px) + 54px); }
+/* (on a phone, with the free camera on: the part's name low between the pad and the lift buttons, not on the part) */
+body.flying .free-touch .scene-hint { left: calc((100% - var(--clear-r, 0px) + env(safe-area-inset-left) + 62px) / 2); bottom: calc(var(--clear-b, 0px) + 62px); max-width: min(330px, calc(100% - var(--clear-r, 0px) - env(safe-area-inset-left) - 204px)); border-radius: 14px; }
 body.flying .scene-cue { left: calc((100% - var(--clear-r, 0px)) / 2); top: calc(env(safe-area-inset-top) + 56px); max-width: calc((100% - var(--clear-r, 0px)) * .92); width: max-content; }
 body.flying .scene-map { inset: 52px var(--clear-r, 0px) var(--clear-b, 0px) 0; }   /* (52px: BAR_H in scene.js) */
 @media (min-aspect-ratio: 11/10) {

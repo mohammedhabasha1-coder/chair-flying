@@ -15,6 +15,17 @@ Practice only. Always fly by your POH, your school's procedures, and your instru
 | `style.css` | Colors, sizes, and layout | No |
 | `game.js` | How the game works | No |
 | `scene.js` | The 3D view of the airport at the top of the screen (KTKI) | No |
+| `holding.js`, `holding.css` | Holding Practice: its screens and chart. **Try any entry** (`free()`) is the free play: drag the airplane round the fix, see the entry and the HSI, watch it fly in | No |
+| `holding-math.js` | Holding Practice: clearances, entries, wind and the flown path | No |
+| `holding-vor.js` | Holding Practice: the VOR indicator you can turn on (its dial, needle, flag, knob and Morse code) | No |
+| `holding-data.js` | Holding Practice: the fixes and VORs to tap on the chart. Made by `tools/make_holding_chart.py` | No |
+| `cockpit.js`, `cockpit.css` | The cockpit half of the preflight: looking around, taps, radios and the taxi | No |
+| `cockpit-data.js` | The cockpit half of the preflight: the steps, the radio calls and the weather | Yes (radio lines: then run `tools/make_cockpit_voices.py`) |
+| `avionics.js` | The Garmin screens, the engine and the power. The 3D panel uses its pictures too | No |
+| `panel3d.js` | The 3D panel: bezels, knobs, switches, key and breakers | No |
+| `freecam.js` | The free camera: its button, keys, thumb pad and movement | No |
+| `chart/` | Holding Practice: the FAA low en route chart, as pictures. Made by the same script | No |
+| `voices/holding/` | Holding Practice: the recorded clearances. Made by `tools/make_holding_voices.py`. After changing anything spoken, run `python tools/check_holding_voices.py`: it lists every line with no recording | No |
 | `sound.js` | Engine sound and spoken radio calls | No |
 | `voices/` | The recorded radio calls (made by `tools/make_voices.py`) | No, remake them (see Sound) |
 | `sw.js`, `manifest.json`, `icon-*.png` | Make it work offline and as a home-screen app | No |
@@ -33,7 +44,7 @@ You only do this once.
    - Click **Create repository**.
 3. **Upload the files.**
    - On the new page, click the link **uploading an existing file**.
-   - Drag in **all** the files from this folder: `index.html`, `style.css`, `game.js`, `data.js`, `scene.js`, `sw.js`, `manifest.json`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `README.md`.
+   - Drag in **all** the files from this folder: `index.html`, `style.css`, `game.js`, `data.js`, `scene.js`, `holding.js`, `holding.css`, `holding-math.js`, `holding-vor.js`, `holding-data.js`, `avionics.js`, `panel3d.js`, `freecam.js`, `cockpit.js`, `cockpit.css`, `cockpit-data.js`, the `chart` and `voices` folders, `sw.js`, `manifest.json`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `README.md`.
    - Click **Commit changes**. "Commit" just means "save".
 4. **Turn on GitHub Pages.**
    - In the repository, click **Settings**, then **Pages** in the left menu.
@@ -80,11 +91,11 @@ Add one line to the `airplanes` list:
 
 The first scenario, **Preflight Walk-Around**, is page 1 of the school's *Pipistrel Normal Checklist (School Copy)*, in its order: Cabin, Left Fuselage, Empennage, Right Fuselage, Right Main Gear, Right Wing, Propeller and Cowlings, Engine and Nose Gear, Left Main Gear, Left Wing, then Before Starting Engine. Each section is a phase, and each checklist item is a step. The 3D view shows your Alpha parked in the T-hangar row with the engine off. With each section the camera walks round the airplane to that part of it. A phase's `view` names the spot, from `WALK` in `scene.js` (where you stand, how far away, eye height, and what you look at). The eye heights stay under the wing so the walk never goes through it.
 
-The Alpha model carries the small parts the walk-around checks (`alphaDetails()` in `scene.js`): door outlines, handles and locks, the wing root seals, the fuel cap, static ports, the parachute (BPRS) cover and strap covers, the fuel and oil breathers, the transponder antenna, cowling seams and fasteners, the oil and coolant door, air inlets and the cooling outlet, the landing light, the fuel drain, the nose gear shock absorber, brake discs, calipers and lines, flaperon hinges and gap seals, airbrake panels, drain holes, tiedown rings, the stall warning vane, wingtip strobes, the rudder hinge line and hinges, elevator hinges and gap seals, the elevator U-piece and the fin beacon. Where they sit is from the checklist and the type in general, not measured on our airplanes.
+The Alpha model carries the small parts the walk-around checks (`alphaDetails()` in `scene.js`): door outlines, handles and locks, the wing root seals, the fuel cap, static ports, the parachute (BPRS) cover and strap covers, the fuel and oil breathers, the transponder antenna, cowling seams and fasteners, the oil and coolant door, air inlets and the cooling outlet, the landing light, the fuel drain, the nose gear shock absorber, brake discs, calipers and lines, flaperon hinges and gap seals, airbrake panels, drain holes, tiedown rings, the stall warning vane, wingtip strobes, the rudder hinge line and hinges, elevator hinges and gap seals, the elevator U-piece and the fin beacon. Where they sit was measured on photos of our two airplanes and the handbook's drawing (see NOTES.md, v219).
 
 The walk-around isn't a quiz: the scenario has `doSteps: true`, so each step is one button (with its why underneath) that you tap to do, and the sections follow each other without the "what's next?" question. You can do the whole walk-around or pick one section from the list. A step's `doors` works the doors (`L` or `R`: `handle` 1 = turned vertical to unlock, `open` 1 = lifted up onto its holding pin under the wing), and its `view` moves the camera afterwards. The doors are their own parts (`doorParts()` in `scene.js`): the handle turns, then the door swings up on its top hinges; the body's skin in the doorway is left out while it's open, so you see into the cabin. The cabin (`cockpitModel()`) and the panel and switch panel (`panelCanvas()`, a picture laid out from photos of the Alpha Trainer's cockpit) show from the `cockpit` camera spot, through an open door, and in the pilot's-eye views in flight.
 
-In the walk-around you can look around yourself: drag on the 3D view to walk round the airplane (or, in the cockpit, to turn your head), pinch or scroll to step closer or back. Inside the cockpit, pinch or scroll to zoom in on a detail, up to 10 times; zoom all the way out to step back outside. "Reset view" goes back to the step's own view, and the next step that moves the camera does that too. The 3D view fills the whole window, with the steps in a panel on top of it. "Full screen" hides the steps too (the browser's own full screen where it allows it; tap again or press Esc to leave).
+In the walk-around you can look around yourself: drag on the 3D view to go round the part you're looking at (or, in the cockpit, to turn your head), pinch or scroll to zoom in on a detail, up to 10 times. Zoom out to step back from it, and then a drag walks round the whole airplane; from the cockpit, zoom all the way out to step outside. "Reset view" shows the step's own look again, and the next step that moves the camera does that too. The 3D view fills the whole window, with the steps in a panel on top of it. "Full screen" hides the steps too (the browser's own full screen where it allows it; tap again or press Esc to leave).
 
 ### A new scenario (taxi, instrument approach, engine failure...)
 

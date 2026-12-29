@@ -14,6 +14,8 @@
   <link rel="icon" href="icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="holding.css">
+  <link rel="stylesheet" href="cockpit.css">
 </head>
 <body>
   <div id="scene" class="scene" hidden></div>
@@ -25,7 +27,20 @@
   <!-- The data file (airplanes + scenarios) loads first, then the airport map, then the game. -->
   <script src="data.js"></script>
   <script src="sound.js"></script>
+  <!-- The Garmin screens, radios and engine: used by the cockpit trainer and by the panel in the 3D view. -->
+  <script src="avionics.js"></script>
+  <script src="panel3d.js"></script>
+  <!-- The free camera: its button, keys and thumb pad, for the walk-around and the cockpit. -->
+  <script src="freecam.js"></script>
   <script src="scene.js"></script>
+  <!-- Holding Practice: its chart data, its numbers, its screens. -->
+  <script src="holding-data.js"></script>
+  <script src="holding-math.js"></script>
+  <script src="holding-vor.js"></script>
+  <script src="holding.js"></script>
+  <!-- Cockpit and Radios: its steps and calls, then its screen. -->
+  <script src="cockpit-data.js"></script>
+  <script src="cockpit.js"></script>
   <script src="game.js"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {

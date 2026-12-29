@@ -147,12 +147,16 @@
       '<h1>Chair Flying</h1>' +
       '<p class="lead">Practice your flows on the ground. Put each phase of flight in the right order.</p>' +
       '<h3>1. Pick your aircraft type</h3>' + types +
+      (window.ChairFlyingHolding ? '<h3>Instrument practice</h3><button class="big-btn" id="holding">Holding Practice' +
+        '<span class="sub">Copy a holding clearance near McKinney and work it out step by step</span></button>' : '') +
       '<p class="footer-note">Practice only. Always fly by your POH, checklists and instructor.</p>'
     );
     on("[data-type]", function (el) {
       S.type = el.dataset.type;
       showPlanes();
     });
+    var hold = document.getElementById("holding");
+    if (hold) hold.onclick = function () { window.ChairFlyingHolding.open(showHome); };
   }
 
   /* ---------------- screen 2: pick airplane ---------------- */
@@ -200,6 +204,58 @@
     });
   }
 
+  /* ---------------- the voice guide (preflight) ---------------- */
+
+  // With it on, a step that has a voice (in data.js) is explained out loud. Each line starts when the camera gets to
+  // its part and the part lights up, and the camera stays till the line is over. The recordings and their list are in
+  // voices/preflight/ (made by tools/make_preflight_voices.py). A step with a line that isn't recorded stays silent.
+  var Voice = (function () {
+    var files = {}, busy = false, till = 0, since = 0, turn = 0, GAP = 450;      // GAP: a breath after a line, before the camera moves on (ms)
+    if (window.fetch) fetch("voices/preflight/index.json").then(function (r) { return r.ok ? r.json() : {}; }).then(function (x) { files = x; if (prefs.voice) setTimeout(load, 1500); }).catch(function () {});
+    // (one after the other, in the order of the steps: all at once can be too much for a small server. One that's needed sooner is fetched right then)
+    var loading = 0;
+    function load() {
+      clearTimeout(loading);
+      var list = Object.keys(files).map(function (k) { return "preflight/" + files[k]; });
+      (function next() { if (list.length && Sound.fetchClips) { Sound.fetchClips([list.shift()]); loading = setTimeout(next, 120); } })();
+    }
+    function on() { return !!prefs.voice && !prefs.noSound && !!Sound.sayPieces; }
+    function stop() { turn++; if (busy) { busy = false; Sound.hush(); } }
+    // (a line that isn't recorded: nothing is said)
+    function speak(text) {
+      stop();
+      since = Date.now();
+      if (!on() || !files[text]) return;
+      var mine = turn, file = "preflight/" + files[text];
+      busy = true; till = since + 40000;                                         // (never stuck on a line that doesn't say it's over)
+      Sound.sayPieces([file], text, "teacher", function () {
+        if (Sound.forget) Sound.forget(file);
+        setTimeout(function () { if (mine === turn) busy = false; }, GAP);
+      });
+    }
+    // Stay at this part? While its line is being said; with the voice just turned off, long enough to look at it.
+    function wait() { return busy && Date.now() < till || Date.now() < since + 2000; }
+    // A step's lines as stops for the camera (part: "look", or "did" = what doing the step does), or null if there's no voice for it now
+    function stops(step, part) {
+      var v = on() && step && step.voice && step.voice[part];
+      if (!v || !v.every(function (q) { return !q.say || files[q.say]; })) return null;
+      return v.map(function (q) {
+        if (!q.say) return { view: q.view, label: q.label, doors: q.doors, plain: q.plain, s: q.s };      // (no words here: the camera stays its s seconds)
+        // (the camera can count as arrived a moment before the part's name comes on and its line starts: wait for that too)
+        var begun = false, since = 0;
+        return { view: q.view, label: q.label, doors: q.doors, plain: q.plain, s: 0.05, there: function () { begun = true; speak(q.say); },
+          wait: function () { if (begun) return wait(); since = since || Date.now(); return Date.now() < since + 4000; } };
+      });
+    }
+    return { on: on, load: load, stop: stop, stops: stops, say: speak,
+      // (for the cockpit part, cockpit.js: is a line being said, and are all of these recorded?)
+      busy: function () { return busy && Date.now() < till; },
+      has: function (lines) { return !!lines && lines.every(function (s) { return !s || files[s]; }); } };
+  })();
+  Voice.set = setVoice;
+  window.ChairFlyingVoice = Voice;
+  document.addEventListener("visibilitychange", function () { if (document.hidden) Voice.stop(); });
+
   /* ---------------- airport diagram ---------------- */
 
   // The traffic pattern, drawn from above like the FAA diagram (scene.js draws it). The taxi
@@ -222,19 +278,30 @@
   function checks(n) { return n + (n === 1 ? " check" : " checks"); }
   function sectionsHtml(sc) {
     var all = sc.phases.reduce(function (n, p) { return n + p.steps.length; }, 0);
+    // The cockpit half (cockpit.js): the parts after the walk-around, in the 3D cabin
+    var CK = sc.cockpit && window.ChairFlyingCockpit, inside = CK ? CK.SECTIONS : [];
     return '<h3>What do you want to do?</h3>' +
-      '<button class="big-btn primary" data-section="">The whole walk-around' +
-      '<span class="sub">All ' + sc.phases.length + ' sections · ' + checks(all) + '</span></button>' +
-      '<h3>Or just one section</h3>' +
+      '<button class="big-btn primary" data-section="">' + (CK ? 'The whole preflight' : 'The whole walk-around') +
+      '<span class="sub">' + (CK ? 'Outside first, then climb in and taxi to the runway' : 'All ' + sc.phases.length + ' sections · ' + checks(all)) + '</span></button>' +
+      '<h3>' + (CK ? 'Outside, one section at a time' : 'Or just one section') + '</h3>' +
       sc.phases.map(function (p, n) {
         return '<button class="big-btn section-btn" data-section="' + esc(p.id) + '"><span class="num">' + (n + 1) + '</span>' +
           '<span class="name">' + esc(p.name) + '</span><span class="count">' + checks(p.steps.length) + '</span></button>';
-      }).join("");
+      }).join("") +
+      (!CK ? '' : '<h3>In the cockpit</h3>' +
+        '<div class="chips">' + [["36", "Rwy 36"], ["18", "Rwy 18"], ["random", "Random"]].map(function (r) {
+          return '<button class="chip" data-ckrwy="' + r[0] + '" aria-pressed="' + (CK.runway() === r[0]) + '">' + r[1] + '</button>'; }).join("") + '</div>' +
+        inside.map(function (p, n) {
+          return '<button class="big-btn section-btn" data-cockpit="' + n + '"><span class="num">' + (sc.phases.length + n + 1) + '</span>' +
+            '<span class="name">' + esc(p.name) + '</span><span class="count">' + p.steps.length + ' steps</span></button>';
+        }).join("") +
+        '<button class="big-btn" data-cockpit="free">Just play with it<span class="sub">No steps. Every switch and radio works</span></button>');
   }
 
   function showBriefing() {
     S.flying = false;
     var sc = S.scenario;
+    if (sc.map && Scene.prepare) setTimeout(Scene.prepare, 300);      // the view opens quicker later on
     var type = DATA.airplaneTypes[S.plane.type] || { name: "", speeds: [] };
     var runways = sc.runways || [];
     var hasProblems = (sc.problems || []).length > 0;
@@ -260,6 +327,9 @@
       '<div class="title">' + esc(S.plane.tail) + '</div></div>' +
       '<h2>' + esc(sc.title) + '</h2>' +
       '<p class="lead">' + esc(sc.airport || "") + ' · ' + esc(type.name) + '</p>' +
+      (sc.doSteps ? '<button class="toggle" id="voice-toggle" aria-pressed="' + Voice.on() + '">' +
+        '<span class="knob"></span><span class="txt">Voice guide' +
+        '<span class="sub">Explains each step while the camera shows it. From the cabin to the runway.</span></span></button>' : '') +
       (bySection ? sectionsHtml(sc) : '') +
       (runways.length ? '<h3>Runway</h3><div class="chips">' + chips + '</div>' : '') +
       (sc.map && Scene.diagram && runways.length ?
@@ -321,16 +391,49 @@
     snd.onclick = function () {
       prefs.noSound = !prefs.noSound; savePrefs();
       snd.setAttribute("aria-pressed", !prefs.noSound);
+      if (vt) vt.setAttribute("aria-pressed", Voice.on());
+    };
+    var vt = document.getElementById("voice-toggle");
+    if (vt) vt.onclick = function () {
+      setVoice(!Voice.on());
+      vt.setAttribute("aria-pressed", Voice.on());
+      snd.setAttribute("aria-pressed", !prefs.noSound);
     };
     S.section = null;                              // null = the whole thing, or a phase's id
     var start = document.getElementById("start");
     if (start) start.onclick = startFlight;
+    on("[data-ckrwy]", function (el) {
+      window.ChairFlyingCockpit.runway(el.dataset.ckrwy);
+      app.querySelectorAll("[data-ckrwy]").forEach(function (c) { c.setAttribute("aria-pressed", c === el); });
+    });
+    on("[data-cockpit]", function (el) { toCockpit(el.dataset.cockpit); });
     on("[data-section]", function (el) { S.section = el.dataset.section || null; startFlight(); });
+  }
+
+  // The voice guide on or off. It needs the sound, so turning it on turns that on too.
+  function setVoice(on) {
+    prefs.voice = on;
+    if (on) { prefs.noSound = false; Voice.load(); } else Voice.stop();
+    savePrefs();
+  }
+
+  // Into the cockpit (cockpit.js) at one of its parts. join: straight on from the walk-around, without leaving the 3D view.
+  function toCockpit(part, join) {
+    S.flying = false;
+    app.classList.remove("quiz");
+    document.body.classList.remove("pattern");
+    function go() { window.ChairFlyingCockpit.begin(S.plane, part, showBriefing, join); window.scrollTo(0, 0); }
+    Sound.unlock();
+    if (Scene.whenReady) Scene.whenReady(go); else go();
   }
 
   /* ---------------- flight ---------------- */
 
   function startFlight() {
+    Sound.unlock();                               // sound has to be started by the tap itself (and the view may take a moment)
+    if (S.scenario.map && (MAP_ALWAYS_ON || !prefs.noMap) && Scene.whenReady) Scene.whenReady(takeOff); else takeOff();
+  }
+  function takeOff() {
     var sc = S.scenario;
     var runways = sc.runways || [];
     var rwy = runways.filter(function (r) { return rwyKey(r) === prefs.runway; })[0] ||
@@ -371,10 +474,10 @@
     }
     S.problemDone = false;
     // Doors (walk-around): handle 1 = turned vertical (unlocked), open 1 = up and latched on its pin.
-    S.doors = { L: { handle: 0, open: 0 }, R: { handle: 0, open: 0 }, P: { handle: 1, open: 0 }, B: { handle: 1, open: 0 }, O: { handle: 1, open: 0 }, D: { handle: 1, open: 0 }, N: { handle: 1, open: 0 }, F: { handle: 1, open: 0 }, W: { handle: 1, open: 0 }, S: { handle: 1, open: 0 }, E: { handle: 1, open: 0 } };   // E: master and avionics on (screens up)   // F: flaperons down, W: flaperons moving, S: propeller turned by hand   // N: nav lights on   // O: oil door, D: dipstick out   // B: airbrakes out   // P: left seat head pad
+    S.doors = { L: { handle: 0, open: 0 }, R: { handle: 0, open: 0 }, P: { handle: 1, open: 0 }, B: { handle: 1, open: 0 }, O: { handle: 1, open: 0 }, D: { handle: 1, open: 0 }, N: { handle: 1, open: 0 }, F: { handle: 1, open: 0 }, W: { handle: 1, open: 0 }, S: { handle: 1, open: 0 }, E: { handle: 1, open: 0 }, M: { handle: 1, open: 0 }, K: { handle: 1, open: 0 }, V: { handle: 1, open: 0 }, Z: { handle: 1, open: 0 }, X: { handle: 1, open: 0 }, Y: { handle: 1, open: 0 }, T: { handle: 1, open: 0 } };   // V: fuel valve open, Z: seats out of the way, X Y T: chocks and ropes gone, right, left and tail   // M: master on, K: parachute pin out   // E: master and avionics on (screens up)   // F: flaperons down, W: flaperons moving, S: propeller turned by hand   // N: nav lights on   // O: oil door, D: dipstick out   // B: airbrakes out   // P: left seat head pad
     // Starting at a later section: the doors are as the sections before it leave them.
     if (S.section) sc.phases.slice(0, sc.phases.indexOf(S.phases[0])).forEach(function (p) {
-      p.steps.forEach(function (step) { setDoors(step); });
+      p.steps.forEach(function (step) { setDoors(step); if (step.after) setDoors({ doors: step.after }); });       // (and what a step only took out to look at is back)
     });
     S.phaseIndex = 0; S.partDone = 0;
     S.stepsRight = 0; S.stepsTotal = 0;
@@ -383,8 +486,6 @@
     S.segmentsDone = 0;
     S.flying = true;
 
-    // Sound has to be started by a tap, and this runs from the Start flight tap.
-    Sound.unlock();
     Sound.setEnabled(!prefs.noSound);
     Sound.flying(true);
 
@@ -424,14 +525,17 @@
       '<div class="title">' + esc(S.plane.tail) + ' · ' + esc(S.scenario.title) +
       (S.vars.runway ? ' · Rwy ' + esc(S.vars.runway) : '') + '</div>' +
       (S.scenario.map && Scene.diagram && S.rwy && S.rwy.id ? '<button class="icon-btn" id="diagram-btn" aria-label="Pattern diagram">Map</button>' : '') +
+      (S.scenario.doSteps ? '<button class="icon-btn" id="voice" aria-pressed="' + Voice.on() + '">' + voiceLabel() + '</button>' : '') +
       '<button class="icon-btn" id="sound" aria-label="Sound" aria-pressed="' + !prefs.noSound + '">' +
       (prefs.noSound ? '🔇' : '🔊') + '</button></div>' +
       '<div class="progress" aria-label="Flight progress"><div style="width:' + pct + '%"></div></div>';
   }
 
+  function voiceLabel() { return Voice.on() ? 'Voice on' : 'Voice off'; }
+
   function wireQuit() {
     document.getElementById("quit").onclick = function () {
-      if (confirm("Quit this flight? Your score will be lost.")) showBriefing();
+      if (confirm("Quit this flight? Your score will be lost.")) { Voice.stop(); showBriefing(); }
     };
     var dgb = document.getElementById("diagram-btn");
     if (dgb) dgb.onclick = function () {
@@ -445,9 +549,22 @@
       prefs.noSound = !prefs.noSound; savePrefs();
       Sound.unlock();
       Sound.setEnabled(!prefs.noSound);
+      if (prefs.noSound) Voice.stop();
+      show();
+    };
+    // The voice guide: turned on, it starts with the next step; turned off, it's quiet right away.
+    var vb = document.getElementById("voice");
+    if (vb) vb.onclick = function () {
+      setVoice(!Voice.on());
+      Sound.unlock();
+      Sound.setEnabled(!prefs.noSound);
+      show();
+    };
+    function show() {
       snd.setAttribute("aria-pressed", !prefs.noSound);
       snd.textContent = prefs.noSound ? '🔇' : '🔊';
-    };
+      if (vb) { vb.setAttribute("aria-pressed", Voice.on()); vb.textContent = voiceLabel(); }
+    }
   }
 
   // Move the airplane on the map to a named point, and remember where it is (for going back).
@@ -464,7 +581,7 @@
     // the camera to another spot round the airplane (view).
     if (step.doors) {
       setDoors(step);
-      if (S.sceneAt !== null && Scene.doors) Scene.doors(S.doors);
+      if (S.sceneAt !== null && Scene.doors) Scene.doors(S.doors, false, true);
     }
     if (step.view && S.sceneAt !== null && Scene.walk) Scene.walk(step.view);
     speakStep(step);
@@ -515,7 +632,11 @@
       if (idx < 0) return showResults();
       return runPhase(idx);
     }
-    if (S.phaseIndex + 1 >= S.phases.length) return showResults();
+    if (S.phaseIndex + 1 >= S.phases.length) {
+      // The whole preflight: the outside is done and you're in the seat, so carry on in the cockpit.
+      if (S.scenario.cockpit && !S.section && window.ChairFlyingCockpit && S.sceneAt !== null) return toCockpit("0", true);
+      return showResults();
+    }
     runPhase(S.phaseIndex + 1);
   }
 
@@ -583,7 +704,14 @@
     var busy = false;
     var shownSituation = seg.situation;
     var decoys = [];        // wrong-answer texts shown on the current screen
+    var fresh = false;      // a step has just been done (not gone back to)
     var shownDone = 0;      // how many finished steps were on screen last time (newer ones slide in)
+    var replayed = false;   // a finished step was looked at again, which may have worked a door
+    var showing = -1;       // the walk-around: the step just done, while the camera still shows what it did. Its card stays, in green,
+                            // and the next step's words come when the camera sets off for its part (or with a tap on Next)
+
+    var bonus = false;      // the walk-around: the step's bonus is open
+    var quiet = 0;          // till then a tap is only the second half of a double tap: the strip under your finger has just changed
 
     // Move the airplane on the map to where this phase starts.
     Scene.runwayTraffic(seg.runwayTraffic);
@@ -603,8 +731,8 @@
       } else {
         S.stepsRight--;
       }
-      next = last.i;
-      Sound.hush();
+      next = last.i; showing = -1;
+      Voice.stop(); Sound.hush();
       if (last.doors) { S.doors = last.doors; if (S.sceneAt !== null && Scene.doors) Scene.doors(S.doors, true); }
       if (steps[last.i].view && seg.view && S.sceneAt !== null && Scene.walk) Scene.walk(seg.view);
       if (last.from && last.from !== S.sceneAt) { S.sceneAt = last.from; (Scene.back || Scene.place)(last.from); }
@@ -612,17 +740,88 @@
       draw();
     }
 
-    function draw() {
+    // Where the camera goes for a step (its look). First a moment at the whole section, when it's the section's
+    // first step, or at what the step before just did (its view, for its stay seconds).
+    function asStops(v, s) { return [].concat(v).map(function (q) { return typeof q === "string" ? { view: q, s: s } : { view: q.view, label: q.label, s: q.s || s, doors: q.doors, plain: q.plain }; }); }
+    function lead(want) {
+      var stops = asStops;
+      var last = fresh && done.length ? steps[done[done.length - 1].i] : null, told = Voice.stops(want, "look"), look = told || stops(want.look),
+        first = !done.length && seg.view ? (told ? [] : stops(seg.view, 0.3)) : last && last.stay ? Voice.stops(last, "did") || stops(last.view, last.stay) : [];
+      fresh = false;
+      if (showing >= 0) look[0].go = function () { if (showing >= 0) goOn(true); };
+      return first.length ? first.concat(look) : told || want.look;
+    }
+    // The camera's done with what the last step did: on to the next step (there: the camera's already on its way)
+    function goOn(there) {
+      quiet = Date.now() + 400;
+      var s = steps[showing]; showing = -1;
+      if (s.after) { setDoors({ doors: s.after }); if (Scene.doors) Scene.doors(S.doors); }
+      draw(there);
+    }
+
+    // Repeat, under Checked: the step you're on once more from its start, the camera and, with the voice guide on, its words. Without the voice the camera
+    // steps back first, so that you see it start over. While it still shows what the last step did, that's what is repeated
+    function again() {
+      if (busy || Date.now() < quiet || S.sceneAt === null || !Scene.walk) return;
+      var want = steps[next], told = showing < 0 && Voice.stops(want, "look"), list, first;
+      quiet = Date.now() + 400;
+      Voice.stop();
+      if (bonus) { bonus = false; bonusShown(want); }
+      if (Scene.doors) Scene.doors(S.doors);
+      if (Scene.doors && showing < 0 && asStops(want.look).some(function (q) { return q.doors && q.doors.E && q.doors.E.open; })) Scene.doors({ E: { handle: 1, open: 0 } }, true);      // (the screens: off, so that they start up again)
+      replayed = false;
+      if (showing >= 0) { fresh = true; list = lead(want); }
+      else list = told || (seg.view ? asStops(seg.view, 0.3) : []).concat(asStops(want.look));
+      Scene.walk(list);
+      first = list[0].doors || {};
+      if (Scene.doors) ["Z", "P"].forEach(function (k) { var d = {}; if (first[k]) { d[k] = first[k]; Scene.doors(d); } });      // (the seats or the head pad stay out if they are)
+    }
+
+    // A step's bonus (in data.js): something worth knowing that isn't on the checklist. A small button under the step; tapped, the camera goes there
+    // and it's explained, and tapped once more it's back at the step. It counts for nothing.
+    function bonusHtml(q) {
+      return bonus ? '<div class="card bonus-card" aria-live="polite"><div class="label">Bonus, not on the checklist</div><strong>' + esc(q.title) + '</strong><p>' + fill(q.text) + '</p><button class="bonus-btn" id="bonus-go">Back to the step</button></div>'
+        : '<button class="bonus-btn" id="bonus-go"><b>Bonus</b><span>' + esc(q.ask) + '</span></button>';
+    }
+    function bonusShown(step) {
+      document.getElementById("bonus").innerHTML = bonusHtml(step.bonus); on("#bonus-go", bonusGo);
+      app.querySelector(".bonus-pill").classList.toggle("on", bonus);
+    }
+    var bonusGo = null;
+    function wireBonus(step) {
+      bonusGo = go;
+      function go() {
+        if (busy || Date.now() < quiet) return;
+        var q = step.bonus;
+        bonus = !bonus; quiet = Date.now() + 400;
+        Voice.stop();
+        if (S.sceneAt !== null && Scene.walk) {
+          if (replayed && Scene.doors) Scene.doors(S.doors);                         // (an earlier step was looked at again: its doors go back)
+          replayed = false;
+          Scene.walk(bonus ? Voice.stops({ voice: { look: q.voice } }, "look") || q.look : asStops(step.look).slice(0, 1));      // (closed: only back out, to the step's first view, without a word)
+          if (q.doors && Scene.doors) Scene.doors(q.doors);                          // (the seats stay out on the way, there and back)
+        }
+        bonusShown(step);
+        var seen = bonus ? document.getElementById("bonus") : app.querySelector(".seg-head");
+        if (seen.scrollIntoView) seen.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+      on("#bonus-go, .bonus-pill", go);
+    }
+
+    function draw(there) {
       var finished = next >= steps.length;
+      bonus = false;
 
       // The situation follows the flight: the latest finished step that has
       // its own situation wins, otherwise the phase's starting situation.
+      // (then: what it is once the camera has moved on from what the step did)
       var situation = seg.situation;
-      done.forEach(function (d) { if (steps[d.i].situation) situation = steps[d.i].situation; });
+      done.forEach(function (d) { var q = steps[d.i]; if (q.situation) situation = q.situation; if (q.then && d.i !== showing) situation = q.then; });
       var changed = situation !== shownSituation;
       shownSituation = situation;
-      var doneHtml = done.map(function (d, n) {
-        return '<li class="' + (d.missed ? "missed" : "") + (n >= shownDone ? " new" : "") + '"><span class="num">' + (n + 1) + '</span><span>' +
+      var past = showing >= 0 ? done.slice(0, -1) : done;
+      var doneHtml = past.map(function (d, n) {
+        return '<li' + (S.scenario.doSteps && steps[d.i].look ? ' data-again="' + d.i + '"' : '') + ' class="' + (d.missed ? "missed" : "") + (n >= shownDone ? " new" : "") + '"><span class="num">' + (n + 1) + '</span><span>' +
           fill(steps[d.i].text) + '</span></li>';
       }).reverse().join("");                         // the latest first, under the step you're on
 
@@ -630,7 +829,11 @@
       // "wrong" answers (like read-backs for a different Tower call); those come first,
       // then other steps still to do fill the rest.
       var want = steps[next] || {};
-      if (want.look && S.sceneAt !== null && Scene.walk) Scene.walk(want.look);   // stand where this step's part is
+      if (replayed && S.sceneAt !== null && Scene.doors) Scene.doors(S.doors);
+      var end = steps[steps.length - 1], last = [].concat(end.look || []).pop();      // (all done while you were looking at an earlier part again: back to the last one)
+      if (replayed && finished && !end.view && last && S.sceneAt !== null && Scene.walk) Scene.walk(typeof last === "string" ? last : [last]);
+      replayed = false;
+      if (!there && want.look && S.sceneAt !== null && Scene.walk) Scene.walk(lead(want));   // stand where this step's part is
       var rightText = expand(want.text);
       decoys = shuffle((want.wrong || []).map(expand).filter(function (t, n, all) {
         return t !== rightText && all.indexOf(t) === n;
@@ -646,10 +849,12 @@
       var doMode = !!S.scenario.doSteps;
       if (doMode) { decoys = []; choices = [{ s: next }]; S.partDone = done.length / steps.length; }   // (the progress bar moves with each check)
 
+      var againHtml = doMode && want.look && S.sceneAt !== null && Scene.walk ? '<button class="again-btn" id="again"><span aria-hidden="true">\u21bb</span> Repeat</button>' : '';
+
       render(
         header() +
-        '<div class="seg-head"><h2>' + (seg.isProblem ? "⚠️ " : "") + esc(seg.name) + '</h2>' +
-        (finished ? '' : '<div class="counter">' + (doMode ? 'Step ' : 'Tap step ') + (next + 1) + ' of ' + steps.length + '</div>' +
+        '<div class="seg-head"><h2>' + (seg.isProblem ? "⚠️ " : "") + esc(seg.name) + '</h2>' + (doMode && showing < 0 && want.bonus ? '<button class="bonus-pill" aria-label="Bonus: ' + esc(want.bonus.ask) + '">Bonus</button>' : '') +
+        (finished ? '' : '<div class="counter">' + (doMode ? 'Step ' : 'Tap step ') + (showing >= 0 ? showing + 1 : next + 1) + ' of ' + steps.length + '</div>' +
           (done.length ? '<button class="undo-btn" id="undo" aria-label="Go back one step">↩ Back</button>' : '')) + '</div>' +
         (situation ? '<div class="card situation' + (seg.isProblem ? ' problem-card' : '') + (changed ? ' updated' : '') +
           '" aria-live="polite"><div class="label">' +
@@ -660,33 +865,58 @@
               : done.filter(function (d) { return !d.missed; }).length + ' of ' + steps.length + ' right') + '</div>' +
             '<button class="big-btn primary" id="continue">Continue</button>' +
             '<button class="big-btn secondary" id="undo">↩ Go back one step</button>'
+          : showing >= 0 ? '<button class="big-btn step-btn right" id="go-on">' + fill(steps[showing].text) + '<span class="sub">' + fill(steps[showing].why) + '</span><span class="go">Next</span></button>' + againHtml
           : choices.map(function (c) {
               return "s" in c
                 ? '<button class="big-btn step-btn" data-s="' + c.s + '">' + fill(steps[c.s].text) +
-                  (doMode && steps[c.s].why ? '<span class="sub">' + fill(steps[c.s].why) + '</span>' : '') + '</button>'
+                  (doMode && steps[c.s].why ? '<span class="sub">' + fill(steps[c.s].why) + '</span>' : '') + (doMode ? '<span class="go">Checked</span>' : '') + '</button>'
                 : '<button class="big-btn step-btn" data-w="' + c.w + '">' + esc(decoys[c.w]) + '</button>';
-            }).join("")) +
-        (done.length ? '<h3 class="done-title">Done</h3><ol class="done-list">' + doneHtml + '</ol>' : '')
+            }).join("") + againHtml + (doMode && want.bonus ? '<div id="bonus">' + bonusHtml(want.bonus) + '</div>' : '')) +
+        (past.length ? '<h3 class="done-title">Done</h3><ol class="done-list">' + doneHtml + '</ol>' : '')
       );
-      shownDone = done.length;
+      on("#again", again);
+      shownDone = past.length;
       wireQuit();
       var u = document.getElementById("undo");
       if (u) u.onclick = function () { if (!busy) undo(); };
 
       if (finished) {
         S.lastName = seg.name;
-        document.getElementById("continue").onclick = afterSegment;
+        document.getElementById("continue").onclick = function () { if (Date.now() > quiet) { Voice.stop(); afterSegment(); } };
         return;
       }
 
+      if (doMode && showing < 0 && want.bonus) wireBonus(want);
+      on("#go-on", function () { if (Date.now() > quiet) { Voice.stop(); goOn(); } });
+      on("[data-again]", function (el) {             // a finished step, tapped: look at its part again
+        // (as it was then: what it did, if it worked something, or its own again, with the doors and switches of that moment;
+        // only the two cabin doors stay as they are now; everything's put back when you go on)
+        if (busy || Date.now() < quiet) return;       // (busy: a step is just being ticked off, and the page is about to change)
+        var k = +el.dataset.again, s = steps[k], q = s.again || (s.doors && Array.isArray(s.view) ? s.view : s.look), then = {};
+        if (S.sceneAt === null || !Scene.walk) return;
+        var past = done.filter(function (d) { return d.i === k; })[0];
+        [past && past.doors || S.doors, S.doors.L && { L: S.doors.L }, S.doors.R && { R: S.doors.R }, q === s.look ? null : s.doors].forEach(function (D) { for (var n in D || {}) then[n] = D[n]; });
+        if (Scene.doors) Scene.doors(then);
+        Voice.stop();
+        replayed = true; Scene.walk(Voice.stops(s, q === s.look ? "look" : "did") || q);
+      });
       on("[data-s], [data-w]", function (el) {
-        if (busy) return;
+        if (busy || Date.now() < quiet) return;
+        Voice.stop();
         var isDecoy = el.dataset.w !== undefined;
         var i = isDecoy ? -1 : +el.dataset.s;
         var tapped = isDecoy ? esc(decoys[+el.dataset.w]) : fill(steps[i].text);
         S.stepsTotal++;
         if (i === next) {
           S.stepsRight++;
+          var shows = doMode && steps[i].stay && steps[i + 1] && steps[i + 1].look && S.sceneAt !== null && Scene.walk;
+          if (shows) {                                // (it worked something: look at that before going on)
+            var was = JSON.parse(JSON.stringify(S.doors)), at = S.sceneAt;
+            stepDone(steps[i]);
+            done.push({ i: i, missed: false, from: at, doors: was }); next++; fresh = true; showing = i; quiet = Date.now() + 400;
+            draw();
+            return;
+          }
           busy = true;
           el.classList.add("right");
           app.querySelectorAll("[data-s], [data-w]").forEach(function (b) { if (b !== el) b.classList.add("leaving"); });
@@ -694,8 +924,8 @@
           stepDone(steps[i]);
           setTimeout(function () {
             done.push({ i: i, missed: false, from: from, doors: doorsBefore });
-            next++;
-            busy = false;
+            next++; fresh = true;
+            busy = false; quiet = Date.now() + 400;
             draw();
           }, 380);
         } else {
@@ -714,8 +944,8 @@
               var from = S.sceneAt;
               stepDone(steps[next]);
               done.push({ i: next, missed: true, miss: miss, from: from });
-              next++;
-              busy = false;
+              next++; fresh = true;
+              busy = false; quiet = Date.now() + 400;
               draw();
             }
           );
@@ -741,6 +971,7 @@
     if (section) {
       msg = section.name + " complete";
       after = S.scenario.phases[S.scenario.phases.indexOf(section) + 1] || null;
+      if (!after && S.scenario.cockpit && window.ChairFlyingCockpit) after = { name: window.ChairFlyingCockpit.SECTIONS[0].name, cockpit: true };
     }
 
     var problemLine = S.problem
@@ -774,7 +1005,7 @@
     );
     document.getElementById("quit").onclick = showHome;
     document.getElementById("again").onclick = startFlight;
-    if (after) document.getElementById("next-section").onclick = function () { S.section = after.id; startFlight(); };
+    if (after) document.getElementById("next-section").onclick = function () { if (after.cockpit) return toCockpit("0"); S.section = after.id; startFlight(); };
     if (doMode) document.getElementById("sections").onclick = showBriefing;
     document.getElementById("change").onclick = showHome;
   }
