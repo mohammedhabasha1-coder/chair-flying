@@ -4,6 +4,7 @@
   arrow keys and the mouse on a computer; a thumb pad, two lift buttons and your fingers on a phone. And the moving itself:
   step() moves a pose { eye: [ahead, up, right] in feet from the airplane's middle, yaw, pit }, in the airplane's own axes.
   Whoever shows the picture keeps the pose, and decides when it takes the camera back.
+  glide() is for the moves the steps make: a whole move worked out ahead, at an even pace.
 */
 (function () {
   "use strict";
@@ -125,5 +126,62 @@
     ALL.push(F); F.dress();
     return F;
   }
-  window.ChairFlyingFree = { make: make, gap: gap };
+
+  /* the steps' own moves */
+  // P: a move's places in order, close together, each [ahead, up, right, yaw, pit, half the picture's height as a tangent, how far away what you look at is].
+  // How far the picture itself moves from one to the next, in picture heights: a few points at that distance, before and after
+  function shift(A, B) {
+    var a = axes(A), b = axes(B), o = 0, i, n;
+    for (n = 0; n < 5; n++) {
+      var x = [0, 0.8, -0.8, 0.8, -0.8][n], y = [0, 0.55, 0.55, -0.55, -0.55][n], d = [0, 0, 0], z = 0, r = 0, u = 0;
+      for (i = 0; i < 3; i++) { d[i] = A[i] + A[6] * (a.f[i] + (a.r[i] * x + a.u[i] * y) * A[5]) - B[i]; z += d[i] * b.f[i]; r += d[i] * b.r[i]; u += d[i] * b.u[i]; }
+      z = Math.max(z, 0.2 * A[6]); o += Math.min(2, Math.hypot(r / z / B[5] - x, u / z / B[5] - y));
+    }
+    return o / 10;
+  }
+  function axes(q) { var c = Math.cos(q[4]), s = Math.sin(q[4]), k = Math.cos(q[3]), n = Math.sin(q[3]); return { f: [k * c, s, n * c], r: [-n, 0, k], u: [-k * s, c, -n * s] }; }
+  function smoother(t) { return t * t * t * (t * (6 * t - 15) + 10); }
+  // The move along P: { T: how many seconds it takes, S: how far the picture moves, at(t): the place after t seconds }. It sets off gently, the picture
+  // goes by at an even pace however near the part or far the way, and it lands more gently still. pace: 1, or less for a quicker one
+  function glide(P, pace, soft) {
+    var n = P.length, S = [0], i, k, T;
+    // (round a corner on the way, not up to it and off again)
+    for (k = 0; k < soft; k++) P = P.map(function (q, j) { return j && j < n - 1 ? q.map(function (v, m) { return (P[j - 1][m] + 2 * v + P[j + 1][m]) / 4; }) : q; });
+    for (i = 1; i < n; i++) S.push(S[i - 1] + shift(P[i - 1], P[i]));
+    T = S[n - 1] < 0.0005 ? 0 : clamp(0.8 + 1.5 * Math.pow(S[n - 1], 0.6), 0.9, 6) * (pace || 1);
+    return { T: T, S: S[n - 1], P: P, done: function (t) { return t >= T ? 1 : smoother(Math.pow(t / T, 0.87)); }, at: function (t) {
+      if (t >= T) return P[n - 1].slice();
+      var s = S[n - 1] * smoother(Math.pow(Math.max(0, t) / T, 0.87)), a = 0, b = n - 1, m;
+      while (b - a > 1) { m = a + b >> 1; if (S[m] <= s) a = m; else b = m; }
+      m = S[b] > S[a] ? (s - S[a]) / (S[b] - S[a]) : 1; return P[a].map(function (v, j) { return v + (P[b][j] - v) * m; });
+    } };
+  }
+  function turn(a, b) { a = b - a; return Math.atan2(Math.sin(a), Math.cos(a)); }      // (the short way round)
+  // The places on the way from A to Z for a camera that goes through the points E (from A's to Z's) and may back off from what it looks at on the way:
+  // zoom out, go over, zoom in. Looks: from one point to the other, or by simply turning; whichever moves the picture least, as long as ok(place, how far along) likes where it takes you
+  function route(E, A, Z, ok, pace) {
+    var n = E.length - 1, best = null, a = axes(A).f, z = axes(Z).f, side = 0, i;
+    for (i = 0; i < 3; i++) { a[i] = A[i] + A[6] * a[i]; z[i] = Z[i] + Z[6] * z[i]; side += (z[i] - a[i]) * (z[i] - a[i]); }
+    side = Math.min(8, Math.sqrt(side));
+    [0, 1].forEach(function (turning) {
+      [0, 0.2, 0.4, 0.7].forEach(function (back) {
+        var P = [], was = A[3], dy = turn(A[3], Z[3]), o = back * side, j, u, e, q, d, l, m;
+        for (j = 0; j <= n; j++) {
+          u = j / n; e = E[j];
+          if (turning) q = [e[0], e[1], e[2], A[3] + dy * u, A[4] + (Z[4] - A[4]) * u, 0, A[6] + (Z[6] - A[6]) * u];
+          else {
+            d = [0, 1, 2].map(function (k) { return a[k] + (z[k] - a[k]) * u - e[k]; }); l = Math.hypot(d[0], d[1], d[2]); if (l < 0.15) return;      // (right past your own nose)
+            was += turn(was, Math.atan2(d[2], d[0])); q = [e[0], e[1], e[2], was, Math.asin(d[1] / l), 0, l];
+          }
+          q[5] = A[5] * Math.pow(Z[5] / A[5], u);
+          if (o && j && j < n) { m = Math.sin(Math.PI * u); m *= m * o; d = axes(q).f; for (l = 0; l < 3; l++) q[l] -= d[l] * m; q[6] += m; if (!ok(q, u)) return; }
+          P.push(q);
+        }
+        var G = glide(P, pace, E.corner ? 7 : 2); G.back = back; G.turning = turning;
+        if (!best || G.S < best.S * (turning && !best.turning ? 0.75 : 0.93)) best = G;
+      });
+    });
+    return best;
+  }
+  window.ChairFlyingFree = { make: make, gap: gap, route: route };
 })();

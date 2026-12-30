@@ -16,6 +16,7 @@
     ok    is it done? (A = the airplane, C = the trainer). No ok = you tap "Checked".
     hold  true: it doesn't move on by itself. Checked wakes up once ok is true; until then it says need (what's missing)
     mend  something to put right first ({ view, hi, tag, near }, or null): the light goes there till it is
+    part  what to look at now, once a tap has changed the screen (the same, or null: the step's own part)
     lev   the levers it shows: t throttle, c choke, f flaps, p parking brake, v fuel valve, b brakes to hold
     taxi  where you should stop: "runup", "hold" or "lined" (the lit line ends there)
     go    what "Do it for me" does
@@ -27,9 +28,9 @@
 (function () {
   "use strict";
 
-  // {callsign} {rwy} {hold} {Info} {wind} {alt} are filled in. [ ... ] around this list is read by the voice maker.
+  // {callsign} and the words of the day (DAYS) are filled in. [ ... ] around this list is read by the voice maker.
   var CALLS = /*CALLS*/{
-    "atis":   { "who": "atis",   "text": "McKinney National Airport information {Info}. One three five three zulu. Wind {wind}. Visibility one zero. Sky clear. Temperature seven, dew point one. Altimeter {alt}. Landing and departing runway {rwy}. Read back all runway hold short instructions. Advise on initial contact, you have information {Info}." },
+    "atis":   { "who": "atis",   "text": "McKinney National Airport information {Info}, time {time} zulu. Winds {wind}. Visibility one zero. {sky}. Temperature {temp}, dew point {dew}. Altimeter {alt}. Expect visual approach runway {rwy}. NOTAMs, {notams}. Advise on initial contact, you have information {Info}." },
     "gnd":    { "who": "pilot",  "text": "McKinney Ground, {callsign}, at the north hangars with information {Info}, ready to taxi." },
     "gnd-r":  { "who": "ground", "text": "{callsign}, McKinney Ground, runway {rwy}, taxi via Alpha, Bravo 3, Bravo." },
     "gnd-b":  { "who": "pilot",  "text": "Runway {rwy}, taxi via Alpha, Bravo 3, Bravo, {callsign}." },
@@ -39,10 +40,13 @@
     "prop":   { "who": "pilot",  "text": "Clear prop!" }
   }/*END*/;
 
-  // The two versions of the day. qnh = the altimeter setting in hundredths.
+  // The versions of the day, taken in turn (cockpit.js, begin): two for each runway. qnh = the altimeter setting in hundredths, oat = the
+  // temperature in Fahrenheit. The weather is from real McKinney reports (Dec 2026); 18b has the words of a real recording of its ATIS.
   var DAYS = /*DAYS*/{
-    "36": { "rwy": "36", "Info": "Kilo",   "wind": "three five zero at niner",  "alt": "three zero zero two",    "hold": "Bravo 7", "hdg": 359, "qnh": 3002 },
-    "18": { "rwy": "18", "Info": "Sierra", "wind": "one seven zero at one zero", "alt": "two niner eight four", "hold": "Bravo 1", "hdg": 179, "qnh": 2984 }
+    "36a": { "id": "36a", "rwy": "36", "Info": "Kilo", "time": "one eight five three", "wind": "three six zero at niner", "sky": "Sky clear", "temp": "one three", "dew": "minus one", "alt": "three zero three seven", "notams": "runway one eight ILS DME unserviceable. Bird activity in the vicinity of the airport", "hold": "Bravo 7", "hdg": 359, "qnh": 3037, "oat": 55 },
+    "18a": { "id": "18a", "rwy": "18", "Info": "Sierra", "time": "two three five three", "wind": "one eight zero at six", "sky": "Few clouds at two thousand eight hundred", "temp": "one four", "dew": "one one", "alt": "two niner niner eight", "notams": "bird activity in the vicinity of the airport", "hold": "Bravo 1", "hdg": 179, "qnh": 2998, "oat": 57 },
+    "36b": { "id": "36b", "rwy": "36", "Info": "Golf", "time": "two one five three", "wind": "three three zero at one zero", "sky": "Sky clear", "temp": "one four", "dew": "minus two", "alt": "three zero one seven", "notams": "runway one eight ILS DME unserviceable", "hold": "Bravo 7", "hdg": 359, "qnh": 3017, "oat": 57 },
+    "18b": { "id": "18b", "rwy": "18", "Info": "Bravo", "time": "one four five three", "wind": "one three zero at seven, gust one five", "sky": "Ceiling four thousand one hundred overcast", "temp": "minus one", "dew": "minus one one", "alt": "three zero four five", "notams": "runway one eight ILS DME unserviceable. Taxiway Bravo six closed. Taxiway Bravo south of Bravo five closed", "hold": "Bravo 1", "hdg": 179, "qnh": 3045, "oat": 30 }
   }/*END*/;
 
   function near(a, b, d) { return Math.abs(a - b) <= d; }
@@ -54,12 +58,17 @@
     var o = out(A), big = o === "BAT 30" ? "b30" : o === "GEN 25" ? "b25" : "";
     return o ? { view: big ? "master" : "breakers", hi: [big || "brk-" + o], near: true, tag: o + " breaker: push it in" } : null;
   }
+  // The G3X's volts and fuel: on the engine page once the screen is split. Another page there (the map, the Fuel Calculator)? Then first its Eng key.
+  function eng(A, id, tag) {
+    return !A.split ? null : (A.mfd || "eng") !== "eng" ? { view: "g3x", hi: ["mfd-eng"], near: ["g3x-split", "mfd-eng"], tag: "Touch this: the engine page" } : { view: "g3x", hi: [id], near: true, tag: tag };
+  }
+  function volts(A) { return eng(A, "ref-volts"); }
   function pushIn(A) { A.bat30 = A.gen25 = true; Object.keys(A.brk).forEach(function (k) { A.brk[k] = true; }); }
 
   var SECTIONS = [
     { id: "power", name: "Power up and screens", steps: [
       { t: "Ignition key OFF, green switches OFF, breakers in", first: [{ view: "master", hi: ["key"], near: true }, { view: "switches", hi: ["rockers"], near: true }, { view: "breakers", hi: ["breakers"], near: true }, { view: "master", hi: ["b30", "b25"], near: true }], view: "switches", hi: ["key", "rockers", "breakers"],
-        why: "With the key OFF the engine shouldn't fire. With the switches off nothing drains the battery when the master comes on. Any breaker sticking out shows a white collar: tap it to push it in.",
+        why: "With the key OFF the engine shouldn't fire. With the switches off nothing drains the battery when the master comes on. A breaker that's out shows a white collar. In the real airplane, ask your instructor why it popped before it goes back in. Here, tap it.",
         tell: ["Now the cockpit. Check that the ignition key is off.", "The green switches are all off.", "The circuit breakers are all in.", "And so are the two big ones.", null] },
       { t: "MASTER BAT: ON", view: "master", hi: ["bat"], near: true, ok: function (A) { return A.bat; }, go: function (A) { A.bat = true; },
         why: "The battery powers the panel. In this panel there's no separate avionics switch, so the screens wake up with the battery.",
@@ -73,9 +82,9 @@
       { t: "Watch the screens come up", view: "all", hi: ["g3x", "g5", "gnc", "gnx", "gtr"], hold: true, mend: function (A) { return !A.bat ? { view: "master", hi: ["bat"], near: true } : unmade(A); }, need: function (A) { return !A.bat ? "MASTER BAT is off" : out(A) ? out(A) + " breaker is out: push it in" : "Wait for the screens"; }, ok: function (A) { return allIn(A) && A.up.g3x > 9 && A.up.gnx > 9; }, go: function (A) { A.bat = true; pushIn(A); ["g3x", "g5", "gnc", "gtr", "gnx", "gmc", "ahrs"].forEach(function (k) { A.up[k] = Math.max(A.up[k], 9.5); }); },
         why: "The radios are first, then the G5, then the G3X and the GPS. The G5 and the G3X keep lining up their attitude sensors for a while, so don't move the airplane.",
         tell: ["Now let the screens come up. Don't move the airplane while they line themselves up."] },
-      { t: "G3X: read the database page, touch Accept", first: [{ view: "g3x", hi: ["ref-dates"], near: true, tag: "Databases: none may have expired", s: 3.4 }], view: "g3x", hi: ["g3x-accept"], ok: function (A) { return A.g3xOk; }, go: function (A) { A.up.g3x = Math.max(9.5, A.up.g3x); A.g3xOk = true; },
+      { t: "G3X: read the database page, touch Continue", first: [{ view: "g3x", hi: ["ref-dates"], near: true, tag: "Databases: none may have expired", s: 3.4 }], view: "g3x", hi: ["g3x-accept"], ok: function (A) { return A.g3xOk; }, go: function (A) { A.up.g3x = Math.max(9.5, A.up.g3x); A.g3xOk = true; },
         why: "Check the databases are in date.",
-        tell: ["On the G3X, check that the databases are in date.", "Then touch Accept."] },
+        tell: ["On the G3X, check that the databases are in date.", "Then touch Continue."] },
       { t: "GNX 375: check its databases, touch Continue", view: "gnx", hi: ["gnx-continue"], ok: function (A) { return A.gnx.page !== "start"; }, go: function (A) { A.up.gnx = Math.max(9.5, A.up.gnx); A.gnx.page = "test"; },
         why: "The next page is the instrument test: the GPS sends a made-up signal to the G3X and the G5.",
         tell: ["Now the GPS. Check its databases too, and touch Continue."] },
@@ -86,13 +95,13 @@
         why: "The test picture goes away. Never fly with it still up: it isn't real guidance.",
         tell: ["Touch Continue to end the test. Never fly with it still up, because it isn't real guidance."] },
       { t: "Attitude and heading: no red X, no ALIGN", first: [{ view: "g3x", hi: ["ref-att"], near: true, tag: "G3X: level, heading, altitude", s: 3 }], view: "g5", hi: ["g5"], tag: "G5: it should say the same", wide: { view: "flight", hi: ["g3x", "g5"] },
-        hold: true, need: "Wait for ALIGN to go away", ok: function (A) { return A.up.ahrs > 23; }, go: function (A) { A.up.ahrs = 30; A.up.g5 = 30; },
+        hold: true, need: "Wait for ALIGN to go away", ok: function (A) { return A.up.ahrs > 27; }, go: function (A) { A.up.ahrs = 30; A.up.g5 = 30; },
         why: "The G3X and G5 should agree with each other: wings level, same heading, same altitude.",
         tell: ["Look at the attitude and heading. No red X, and wings level.", "The G5 should say the same."] },
-      { t: "Voltmeter: 12 to 14 volts", view: "g3x", hi: ["g3x-split", "ref-volts"], near: true, ok: function (A) { return A.split && (A.mfd || "eng") === "eng"; }, go: function (A) { A.split = true; A.mfd = "eng"; }, hold: true, need: "Touch Split first",
-        why: "Touch Split at the top right of the G3X, then Engine. On the battery alone you want at least 12 volts. Touch Full to go back.",
+      { t: "Voltmeter: 12 to 14 volts", view: "g3x", hi: ["g3x-split", "ref-volts"], near: true, part: volts, ok: function (A) { return A.split && (A.mfd || "eng") === "eng"; }, go: function (A) { A.split = true; A.mfd = "eng"; }, hold: true, need: "Touch Split first",
+        why: "Touch Split at the top right of the G3X: the engine page opens beside the flight screen (if the map is there instead, touch Eng at the bottom right). On the battery alone you want at least 12 volts. Touch Full to go back.",
         tell: ["Now the voltmeter. Touch Split, and look for twelve to fourteen volts."] },
-      { t: "Fuel quantity: check", view: "g3x", hi: ["ref-fuel"], near: true, live: function (A) { return "Fuel: " + A.fuel.toFixed(1) + " gal"; }, go: function (A) { A.split = false; },
+      { t: "Fuel quantity: check", view: "g3x", hi: ["ref-fuel"], near: true, part: function (A) { return eng(A, "ref-fuel"); }, live: function (A) { return "Fuel: " + A.fuel.toFixed(1) + " gal"; }, go: function (A) { A.split = false; },
         why: "The gauge is on the engine strip. Compare it with what you saw in the tank.",
         tell: ["And the fuel quantity. Compare it with what you saw in the tank."] }
     ] },
@@ -123,7 +132,7 @@
         tell: ["Slowly close the choke, as the engine smooths out."] },
       { t: "Throttle: 2500 RPM", lev: "t", first: [{ view: "throttle", hi: ["throttle"], s: 1.5 }], view: "g3x", hi: ["ref-rpm"], near: true, tag: "RPM: 2500", ok: function (A) { return near(A.eng.rpm, 2500, 150); }, go: function (A) { A.thr = 0.234; }, live: function (A) { return "RPM " + f(A.eng.rpm / 10) * 10; }, why: "Carry on warming at 2500.",
         tell: ["Then a little more throttle.", "Twenty five hundred RPM, to carry on warming up."] },
-      { t: "GEN FAIL light: OFF, ammeter charging", lev: "t", first: [{ view: "master", hi: ["lamp-gen"], near: true, s: 2.6 }], view: "g3x", hi: ["g3x-split", "ref-volts"], near: true, hold: true, need: "Wait for the light to go out", ok: function (A) { return A.power && !A.genFail; }, go: function (A) { A.gen = true; A.gen25 = true; A.split = true; A.mfd = "eng"; A.thr = Math.max(A.thr, 0.234); }, live: function (A) { return A.volts.toFixed(1) + " V · " + (A.amps > 0 ? "+" : "") + A.amps.toFixed(1) + " A"; }, why: "The generator has taken over: volts go up to about 14 and the amps turn positive. Touch Split, then Engine, to see both on the G3X. Below about 1600 RPM the light can come back on. That's normal: add a little power.",
+      { t: "GEN FAIL light: OFF, ammeter charging", lev: "t", first: [{ view: "master", hi: ["lamp-gen"], near: true, s: 2.6 }], view: "g3x", hi: ["g3x-split", "ref-volts"], near: true, part: volts, hold: true, need: "Wait for the light to go out", ok: function (A) { return A.power && !A.genFail; }, go: function (A) { A.gen = true; A.gen25 = true; A.split = true; A.mfd = "eng"; A.thr = Math.max(A.thr, 0.234); }, live: function (A) { return A.volts.toFixed(1) + " V · " + (A.amps > 0 ? "+" : "") + A.amps.toFixed(1) + " A"; }, why: "The generator has taken over: volts go up to about 14 and the amps turn positive. Touch Split, then Engine, to see both on the G3X. Below about 1600 RPM the light can come back on. That's normal: add a little power.",
         tell: ["The generator fail light should go out.", "And the volts go up to about fourteen. The generator has taken over."] },
       { t: "NAV/AC LIGHT: ON", view: "switches", hi: ["r-nav"], near: true, ok: function (A) { return A.rock.nav; }, go: function (A) { A.rock.nav = true; }, why: "Others can see the airplane is alive.",
         tell: ["Turn on the nav lights, so others can see that the airplane is running."] }
@@ -183,7 +192,7 @@
         tell: ["The choke is closed.", "And the oil should be at least one hundred twenty degrees."] },
       { t: "Throttle: slowly up to 4000 RPM", lev: "t", first: [{ view: "throttle", hi: ["throttle"], s: 1.5 }], view: "g3x", hi: ["ref-rpm"], near: true, tag: "RPM: bring it to 4000", ok: function (A) { return near(A.eng.rpm, 4000, 90); }, go: function (A) { A.thr = 0.603; }, live: function (A) { return "RPM " + f(A.eng.rpm / 10) * 10; }, why: "Smoothly, over a few seconds, eyes outside to be sure you aren't rolling.",
         tell: ["Bring the throttle up slowly.", "To four thousand RPM. Keep looking outside, to be sure you aren't rolling."] },
-      { t: "GEN FAIL off, voltage good", first: [{ view: "master", hi: ["lamp-gen"], near: true, s: 1.6 }], view: "g3x", hi: ["g3x-split", "ref-volts"], near: true, live: function (A) { return A.volts.toFixed(1) + " V, GEN FAIL " + (A.genFail ? "ON" : "off"); }, why: "About 14 volts, inside 11.4 to 14.4. Touch Split, then Engine, to see the volts and the amps.",
+      { t: "GEN FAIL off, voltage good", first: [{ view: "master", hi: ["lamp-gen"], near: true, s: 1.6 }], view: "g3x", hi: ["g3x-split", "ref-volts"], near: true, part: volts, live: function (A) { return A.volts.toFixed(1) + " V, GEN FAIL " + (A.genFail ? "ON" : "off"); }, why: "About 14 volts, inside 11.4 to 14.4. Touch Split, then Engine, to see the volts and the amps.",
         tell: ["The generator fail light is off.", "And the voltage is good, about fourteen."] },
       { t: "Ignition: RIGHT, note the RPM drop", view: "ign", hi: ["key"], pop: "key", ok: function (A) { return A.key === "R"; }, go: function (A) { A.key = "R"; }, live: mag, why: "One circuit off. A drop is normal. POH: no more than 500 RPM. No drop at all isn't good either: that side may not be switching off.",
         tell: ["Turn the key to right, and note the drop. No more than five hundred RPM."] },

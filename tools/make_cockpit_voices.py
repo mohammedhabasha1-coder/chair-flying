@@ -1,7 +1,7 @@
 """
 CHAIR FLYING - make the voice clips for Cockpit and Radios.
 
-Reads the calls (CALLS) and the two days (DAYS) in cockpit-data.js and the airplanes in data.js, says
+Reads the calls (CALLS) and the days (DAYS) in cockpit-data.js and the airplanes in data.js, says
 each call with the same free voices as make_voices.py (Kokoro, on this computer), and saves them in
 voices/cockpit/ with a list of them in voices/cockpit/index.json. Run it again after changing a call:
 
@@ -18,7 +18,14 @@ from kokoro_onnx import Kokoro
 from make_voices import MODEL_DIR, ROOT, digits, load_data, phrase, tighten
 
 OUT = os.path.join(ROOT, "voices", "cockpit")
-VOICES = {"pilot": ("am_michael", 1.18), "atis": ("am_eric", 1.08), "ground": ("am_puck", 1.2), "tower": ("af_heart", 1.22)}
+VOICES = {"pilot": ("am_michael", 1.18), "ground": ("am_puck", 1.2), "tower": ("af_heart", 1.22)}
+# The ATIS: a different controller each day, at the pace of a real McKinney recording (about 2.4 words a second, 0.2 to 0.6 s between items)
+ATIS = {"36a": ("am_eric", 0.86), "18a": ("am_echo", 0.9), "36b": ("af_sarah", 1.0), "18b": ("am_fenrir", 1.05)}
+
+
+def said(text):
+    """Spelled the way it's said."""
+    return phrase(text.replace("NOTAMs", "No tams").replace("ILS DME", "I L S, D M E"))
 
 
 def block(src, name):
@@ -32,23 +39,23 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     kokoro = Kokoro(os.path.join(MODEL_DIR, "kokoro-v1.0.int8.onnx"), os.path.join(MODEL_DIR, "voices-v1.0.bin"))
     jobs = {"prop.mp3": ("pilot", calls["prop"]["text"])}
-    for rwy, day in days.items():
+    for day in days.values():
         for key, call in calls.items():
             if key == "prop":
                 continue
             for plane in planes if key != "atis" else [None]:
                 words = dict(day, callsign=plane["callsign"] if plane else "")
-                name = key + "-" + rwy + ("-" + plane["tail"].lstrip("N").lower() if plane else "") + ".mp3"
+                name = key + "-" + (day["id"] if re.search(r"\{(Info|wind)\}", call["text"]) else day["rwy"]) + ("-" + plane["tail"].lstrip("N").lower() if plane else "") + ".mp3"
                 jobs[name] = (call["who"], re.sub(r"\{(\w+)\}", lambda m: str(words[m.group(1)]), call["text"]))
     for name, (who, text) in sorted(jobs.items()):
-        voice, speed = VOICES[who]
-        samples, rate = kokoro.create(phrase(text), voice=voice, speed=speed, lang="en-us")
-        samples = tighten(samples, rate, *((0.3, 0.34) if who == "atis" else (0.12, 0.16)))
+        voice, speed = ATIS[name[5:-4]] if who == "atis" else VOICES[who]
+        samples, rate = kokoro.create(said(text), voice=voice, speed=speed, lang="en-us")
+        samples = tighten(samples, rate, *((0.45, 0.5) if who == "atis" else (0.12, 0.16)))
         enc = lameenc.Encoder()
         enc.set_bit_rate(48); enc.set_in_sample_rate(rate); enc.set_channels(1); enc.set_quality(2)
         with open(os.path.join(OUT, name), "wb") as f:
             f.write(enc.encode((np.clip(samples, -1, 1) * 32767).astype(np.int16).tobytes()) + enc.flush())
-        print("%-26s %5.1f s  %s" % (name, len(samples) / rate, phrase(text)))
+        print("%-26s %5.1f s  %s" % (name, len(samples) / rate, said(text)))
     for old in set(os.listdir(OUT)) - set(jobs) - {"index.json"}:
         os.remove(os.path.join(OUT, old))
     with open(os.path.join(OUT, "index.json"), "w", encoding="utf-8") as f:

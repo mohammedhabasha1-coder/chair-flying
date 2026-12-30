@@ -144,11 +144,14 @@ h3 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: v
 .bonus-btn:active { transform: scale(.98); }
 .bonus-pill { display: none; margin: 0 auto 0 8px; min-height: 34px; padding: 4px 11px; border: 1.5px solid #ffd60a; border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .bonus-pill.on { background: #ffd60a; color: #14181c; }
+.bonus-pill b { margin-left: 3px; padding: 0 6px; border-radius: 999px; background: #ffd60a; color: #14181c; }
 @media (max-width: 699px) { .bonus-pill { display: block; } }      /* (on a phone the button under the step is out of sight: this one's beside the section's name) */
+@media (max-width: 699px) { .bonus-pill ~ .counter span { display: none; } body.flying:not(.pattern) #app .seg-head:has(.bonus-pill) h2 { font-size: 15px; } .seg-head:has(.bonus-pill) { gap: 7px; } .seg-head .bonus-pill { margin-left: 0; } }
 .bonus-card { border-left: 5px solid #ffd60a; }
 .bonus-card .label { margin-bottom: 4px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #8a6400; }
 @media (prefers-color-scheme: dark) { .bonus-card .label { color: #ffd60a; } }
 .bonus-card p { margin: 4px 0 10px; font-size: 15px; line-height: 1.45; }
+.bonus-card .short { margin-bottom: 8px; font-weight: 600; }
 .bonus-card .bonus-btn { justify-content: center; margin: 0; border-style: solid; }
 
 .problem-card { border-left: 5px solid var(--warn); background: var(--warn-soft); }

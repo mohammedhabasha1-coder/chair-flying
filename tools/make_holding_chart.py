@@ -24,7 +24,7 @@ import cv2
 import numpy as np
 import pymupdf
 from PIL import Image
-from pyproj import Transformer
+from pyproj import Geod, Transformer
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 BASE = "https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/%s/FeatureServer/0/query?"
@@ -32,7 +32,7 @@ BOX = (-97.35, 32.70, -95.75, 33.80)                # west, south, east, north
 PAGE = "https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/ifr/"
 VORS = ["BYP", "CVE", "TTT", "FUZ"]                 # the stations holds are built on
 PLACES = "FINGR IKOYA KNACK KARLA WILBR SASIE NOBLY TRISS SOLDO KEYEG CAINE OKUCI TADDI GRABE ADDVL DECAP BYP CVE".split()   # where you can hold, as in holding.js
-ULTRA = ["FINGR"]                                   # fixes with one more level, twice as sharp again
+ULTRA = PLACES                                      # fixes with one more level, twice as sharp again
 SPOKEN = {"VORTACW": "VORTAC", "VORW/DME": "VOR/DME"}
 
 
@@ -60,6 +60,9 @@ def get(layer, box=BOX, where="1=1"):
 
 def pos(g):
     return [round(g["y"], 5), round(g["x"], 5)]
+
+
+GEOD = Geod(ellps="WGS84")
 
 
 def course(a, b):
@@ -107,7 +110,8 @@ for f in get("RadialBearing"):
     if abs(off) > 1.5:
         print("Left out %s from %s: published %s, position says %.1f" % (fix, vor, radial, true - vors[vor]["var"]))
         continue
-    row = [vor, radial, round(dist, 1)]
+    a, b = vors[vor]["at"], fixes[fix]["at"]
+    row = [vor, radial, round(GEOD.inv(a[1], a[0], b[1], b[0])[2] / 1852, 2)]   # exact, so it rounds to the miles the chart prints
     if row not in fixes[fix]["rad"]:
         fixes[fix]["rad"].append(row)
 for f in fixes.values():

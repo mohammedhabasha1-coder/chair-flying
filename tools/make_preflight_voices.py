@@ -45,7 +45,8 @@ OUT = os.path.join(ROOT, "voices", "preflight")
 
 
 def spoken(line):
-    line = line.replace("BPRS", "B-P-R-S").replace("ELT", "E-L-T").replace("RunUp", "Run Up")
+    # (ATIS is one word, AY-tiss: as "ATIS" he spells it out)
+    line = line.replace("BPRS", "B-P-R-S").replace("ELT", "E-L-T").replace("RunUp", "Run Up").replace("ATIS", "Eightiss")
     return re.sub(r"\blead\b", "led", line)                 # (the metal: the voice could say it like "to lead". No line has the other word)
 
 

@@ -35,7 +35,7 @@
   var NAMES = {
     bat: "BAT master switch", gen: "GEN master switch", key: "Ignition key", rockers: "Switches", breakers: "Circuit breakers", "lamp-gen": "GEN FAIL light", "r-nav": "NAV/AC LIGHT switch", "r-ldg": "LANDING LIGHT switch", "r-pump": "FUEL PUMP switch", b30: "BAT 30: {b30}", b25: "GEN 25: {b25}",
     heat: "CABIN HEAT knob", elt: "ELT remote switch", airbrake: "Airbrake knob", "trim-dn": "Forward: nose down", "trim-up": "Back: nose up", "trim-lights": "TRIM lights", g3x: "G3X", g5: "G5", gnx: "GPS", gtr: "COM 1", gnc: "COM 2",
-    "g3x-accept": "Press To Accept", "gnx-continue": "Continue", "g3x-split": "{split}", "ref-volts": "Volts and amps", "g3x-eis": "Engine gauges", "ref-rpm": "RPM", "ref-oilp": "Oil pressure", "ref-oilt": "Oil temperature", "ref-fuel": "Fuel gauge", "ref-att": "Level, heading and altitude",
+    "g3x-accept": "Continue", "gnx-continue": "Continue", "g3x-split": "{split}", "ref-volts": "Volts and amps", "g3x-eis": "Engine gauges", "ref-rpm": "RPM", "ref-oilp": "Oil pressure", "ref-oilt": "Oil temperature", "ref-fuel": "Fuel gauge", "ref-att": "Level, heading and altitude",
     "g3x-baro": "Altimeter setting", "ref-alt": "Altitude", "ref-g5-alt": "Altitude", "ref-g5-baro": "Same setting on the G5", "g3x-hdg": "Heading bug", "ref-hdg": "Heading", "ref-g5-hdg": "Heading", "ref-ias": "Airspeed", "g3x-trim": "Trim pointer",
     "gx-xpdr": "Transponder", "gtr-tune": "TUNE knob", "gtr-swap": "Arrows: standby to active", "ref-com1": "COM 1, active", throttle: "Throttle", choke: "Choke", "c-flaps": "Flap lever, at {flaps}", brakelever: "Brake lever", valve: "Fuel valve: {valve}", pin: "Parachute handle: the pin is out"
   };
@@ -54,13 +54,14 @@
   /* ---------------- the words ---------------- */
 
   function fill(t) {
-    var d = C.day, v = { callsign: C.plane.callsign, rwy: d.rwy, hold: d.hold, Info: d.Info, wind: d.wind, alt: d.alt, hdg: AV.hdg3(d.hdg) + "\u00b0",
+    var d = C.day, v = { callsign: C.plane.callsign, rwy: d.rwy, hold: d.hold, Info: d.Info, time: d.time, wind: d.wind, sky: d.sky, temp: d.temp, dew: d.dew, alt: d.alt, notams: d.notams, hdg: AV.hdg3(d.hdg) + "\u00b0",
       flaps: FLAPS[C.A.flaps], valve: C.A.valve ? "OPEN" : "CLOSED", b30: C.A.bat30 ? "in" : "OUT", b25: C.A.gen25 ? "in" : "OUT", split: C.A.split ? "Full" : "Split", altnum: (d.qnh / 100).toFixed(2), other: d.rwy === "36" ? "18" : "36" };
     return String(t).replace(/\{(\w+)\}/g, function (m, k) { return k in v ? v[k] : m; });
   }
-  // The recording of a call: atis-36.mp3, gnd-36-388ea.mp3 ... (tools/make_cockpit_voices.py names them the same way)
+  // The recording of a call: atis-36a.mp3, gnd-36a-388ea.mp3, gnd-r-36-388ea.mp3 ... with the day if the ATIS letter or the wind is in it, or else the runway (tools/make_cockpit_voices.py names them the same way)
   function clip(id) {
-    return "cockpit/" + id + (id === "prop" ? "" : "-" + C.day.rwy + (id === "atis" ? "" : "-" + C.plane.tail.replace(/^N/, "").toLowerCase())) + ".mp3";
+    var day = /\{(Info|wind)\}/.test(D.CALLS[id].text);
+    return "cockpit/" + id + (id === "prop" ? "" : "-" + (day ? C.day.id : C.day.rwy) + (id === "atis" ? "" : "-" + C.plane.tail.replace(/^N/, "").toLowerCase())) + ".mp3";
   }
 
   /* ---------------- opening it: pick a runway and where to start ---------------- */
@@ -68,12 +69,24 @@
   var pickRwy = "random";
   function soundOn() { try { return !(JSON.parse(localStorage.getItem("chairFlyingPrefs")) || {}).noSound; } catch (e) { return true; } }
 
+  // Each time the next day in the list (for your runway), so the ATIS isn't the same one twice in a row
+  var lastDay = null;
+  function nextDay() {
+    var ids = Object.keys(D.DAYS), k;
+    try { lastDay = localStorage.getItem("chairFlyingDay") || lastDay; } catch (e) { }
+    k = ids.indexOf(lastDay); if (k < 0) k = Math.floor(Math.random() * ids.length);
+    do { k = (k + 1) % ids.length; } while (pickRwy !== "random" && D.DAYS[ids[k]].rwy !== pickRwy);
+    lastDay = ids[k];
+    try { localStorage.setItem("chairFlyingDay", lastDay); } catch (e) { }
+    return D.DAYS[lastDay];
+  }
+
   // join: carry on from the walk-around (you're already in the cabin, with the 3D view up)
   function begin(plane, sec, back, join) {
-    var rwy = pickRwy === "random" ? (Math.random() < 0.5 ? "36" : "18") : pickRwy, day = D.DAYS[rwy];
+    var day = nextDay(), rwy = day.rwy;
     C = { plane: plane, hits: P3.hits(), day: day, back: back, A: AV.create(plane.tail), free: sec === "free", sec: sec === "free" ? 0 : +sec, step: 0, view: "all", cam: null, fast: 1, hi: [], k: 0, stops: [], since: 0, tagA: 0,
       s: 0, v: 0, limit: 0, marks: { ramp: 0, runup: 5000, hold: 5500, lined: 6000 }, drive: null, toe: false, toed: false, quiet: 0, heard: false, cap: null, talkT: 0, sound: soundOn(), look: 0, t: 0, last: 0, dirty: true };
-    C.A.qnh = day.qnh; C.A.crs = day.hdg;
+    C.A.qnh = day.qnh; C.A.crs = day.hdg; C.A.oat = day.oat;
     C.setBaro = function (b) { C.A.baro = C.A.baro5 = clamp(b, 2800, 3100); C.A.baroSet = true; };
     C.clearTo = function (m) { C.limit = C.marks[m]; C.cleared = m; };
     C.driveTo = function (m) { C.drive = m; C.A.brake = false; };
@@ -229,7 +242,7 @@
   function enter(ms) {
     var p = step();
     startGuide(p);
-    C.fast = 1; C.mend = ""; C.okT = 0; C.drag = false; C.good = C.told = false; C.tried = {}; C.answered = false; C.rowsDone = {}; C.ring = null; C.drive = null; C.hi = []; C.stops = [];
+    C.fast = 1; C.mend = C.fix = ""; C.okT = 0; C.drag = false; C.good = C.told = false; C.tried = {}; C.answered = false; C.rowsDone = {}; C.ring = null; C.drive = null; C.hi = []; C.stops = [];
     if (C.busy) { C.call = null; C.busy = false; C.A.tx = C.A.rx = 0; C.capEnd = C.t; Snd().hush(); }        // (you left in the middle of a call)
     document.querySelector("#ckbar .ck-title").textContent = C.plane.tail + (C.free ? "" : "  \u00b7  Rwy " + C.day.rwy);
     // (the ATIS plays on until you tune away from it, but its words are only on the screen for the steps about it)
@@ -252,7 +265,7 @@
     C.ended = "all"; quietGuide(); C.hi = []; C.stops = []; setView("all"); panel(ms);
   }
   function quiz() {
-    var o = C.day.rwy === "36" ? D.DAYS["18"] : D.DAYS["36"], d = C.day;
+    var d = C.day, os = Object.keys(D.DAYS).map(function (k) { return D.DAYS[k]; }).filter(function (x) { return x.rwy !== d.rwy; }), o = os[Math.floor(Math.random() * os.length)];
     return [["Information", d.Info, o.Info], ["Runway", d.rwy, o.rwy], ["Altimeter", (d.qnh / 100).toFixed(2), (o.qnh / 100).toFixed(2)]].map(function (q) { return { q: q[0], a: q[1], o: Math.random() < 0.5 ? [q[1], q[2]] : [q[2], q[1]] }; });
   }
 
@@ -386,7 +399,7 @@
 
   /* ---------------- the radios ---------------- */
 
-  function cap(who, text, keep) { var e = $("ckcap"); e.innerHTML = "<b>" + esc(who) + "</b> " + esc(text); e.className = "on"; C.capEnd = C.t + (keep || clamp(text.length / 13, 3, 24)); }
+  function cap(who, text, keep) { var e = $("ckcap"); e.innerHTML = "<b>" + esc(who) + "</b> " + esc(text); e.className = text.length > 300 ? "on long" : "on"; C.capEnd = C.t + (keep || clamp(text.length / 13, 3, 24)); }
   function radio(n) { return n === 1 ? { c: C.A.com1, on: C.A.up.gtr > 3 } : { c: C.A.com2, on: C.A.up.gnc > 3 }; }
   function name(k) { var s = AV.COM[AV.mhz(k)]; return AV.mhz(k) + (s ? " (" + (s[0] + " " + s[2]).trim() + ")" : ""); }
 
@@ -478,7 +491,8 @@
     else if (id === "g3x-com1s") { A.g3xWin = "com1"; A.pad = ""; } else if (id === "g3x-com2s") { A.g3xWin = "com2"; A.pad = ""; } else if (id === "g3x-xpdr") { A.g3xWin = "xpdr"; A.pad = ""; }
     else if (id === "g3x-mic") A.mic = 3 - A.mic; else if (id === "g3x-both") A.both = !A.both; else if (id === "g3x-split") A.split = !A.split;
     else if (id === "g3x-baro" || id === "baro-knob") pop("baro"); else if (id === "g3x-hdg" || id === "hdg-knob") pop("hdg"); else if (id === "g3x-alt" || id === "alt-knob") pop("alt");
-    else if (id === "mfd-eng") A.mfd = "eng"; else if (id === "mfd-map") A.mfd = "map"; else if (id === "g3x-eis") { if (A.g3xOk) { A.split = !A.split; A.mfd = "eng"; } }
+    else if (id === "mfd-eng") A.mfd = "eng"; else if (id === "mfd-map") A.mfd = "map"; else if (id === "mfd-fuel") A.mfd = "fuel";
+    else if (id === "fc-minus") A.fc.rem = Math.max(0, Math.ceil(A.fc.rem * 2 - 1.001) / 2); else if (id === "fc-plus") A.fc.rem = Math.min(13, Math.floor(A.fc.rem * 2 + 1.001) / 2); else if (id === "fc-reset") A.fc.used = 0; else if (id === "g3x-eis") { if (A.g3xOk) { A.split = !A.split; A.mfd = "eng"; } }
     else if (id === "pad-back" || id === "g3x-back") { A.g3xWin = null; A.pad = ""; if (id === "g3x-back") A.split = false; }
     else if (id === "pad-ent") setPad(); else if (id === "pad-swap") setPad(true); else if (id === "pad-del") A.pad = A.pad.slice(0, -1);
     else if ((m = /^pad-(\d)$/.exec(id))) { if (A.pad.length < (A.g3xWin === "xpdr" ? 4 : 6)) A.pad += m[1]; }
@@ -702,7 +716,11 @@
     if (!C.outside && C.k < C.stops.length - 1 && C.motion < 0.05 && !C.pull) { C.held += dt; if (C.held > (C.stops[C.k].s || 1.3) && !telling() && !untold()) goStop(C.k + 1); }
     if (p) {
       // (something has to be put right first, like a breaker that's out: the light goes there till it is)
-      if (p.mend) { var fx = p.mend(A), fk = fx ? fx.hi[0] : ""; if (fk !== C.mend) { C.mend = fk; i = C.stops.length - 1; C.stops[i] = fx || { view: p.view, hi: p.hi, tag: p.tag, near: p.near }; goStop(i); } }
+      // (or a tap on the screen has brought up something else to look at: the camera goes there, also if you've moved it by hand meanwhile)
+      if (p.mend || p.part) {
+        var fm = p.mend && p.mend(A), fx = fm || (p.part && p.part(A)), fk = fx ? fx.hi[0] : "";
+        if (fk !== C.fix) { var to = fm || C.mend || C.k === C.stops.length - 1; C.fix = fk; C.mend = fm ? fk : ""; i = C.stops.length - 1; C.stops[i] = fx || { view: p.view, hi: p.hi, tag: p.tag, near: p.near }; if (to) goStop(i); }
+      }
       if (p.live && $("ck-live")) { var s = p.live(A, C); if (s !== C.liveS) { C.liveS = s; $("ck-live").textContent = s; } if (!$("ck-live").textContent) $("ck-live").textContent = s; }
       ready();
       // (it was right when you got here, and now you've changed it: then it's a step to do like any other)
@@ -764,28 +782,66 @@
 
   // A close-up of the parts lit now, with a little of the panel round them
   function around(ids) {
-    var f = null, b = null;
+    var f = null, b = null, on = null;
     allHits().forEach(function (h) {
       if (ids.indexOf(h.id) < 0 || (f !== null && (h.f || 0) !== f)) return;
       f = h.f || 0; b = b ? [Math.min(b[0], h.x), Math.min(b[1], h.y), Math.max(b[2], h.x + h.w), Math.max(b[3], h.y + h.h)] : [h.x, h.y, h.x + h.w, h.y + h.h];
     });
     if (!b) return null;
     var w = b[2] - b[0], h = b[3] - b[1], m = clamp(0.75 * Math.min(w, h), f ? 105 : 90, 125);
-    return [b[0] - m, b[1] - m, w + 2 * m, h + 2 * m, f];
+    P3.SCREENS.forEach(function (s) { var r = s.r, x = b[0] + w / 2, y = b[1] + h / 2; if (!f && x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3]) on = r; });
+    return [b[0] - m, b[1] - m, w + 2 * m, h + 2 * m, f, on];
   }
+  // Where a close-up looks, one way (across or down): x its part's middle, r how far you see each way, a and w the screen it's on. As much of the screen as fits, with the part still well inside the picture
+  function onto(x, r, a, w) { var e = 45, to = 2 * r > w + 2 * e ? a + w / 2 : clamp(x, a - e + r, a + w + e - r); return clamp(to, x - 0.55 * r, x + 0.55 * r); }
   // A place to look from: one of ours, or one of the walk-around's (scene.js)
   function viewOf(v) { var Sc = Scn(), w = VIEWS[v] || (Sc && Sc.spotAt && Sc.spotAt(v)); return w || VIEWS.all; }
   // Where a view puts your eyes: eye, which way (yaw, pit) and how wide (tv: half the height, as a tangent)
   function spot(v) {
     var a = C.clr.w / Math.max(60, C.clr.h), eye, at, tv;
     if (Array.isArray(v)) {
-      var P = v[4] ? P3.CONS : P3.FACE, w = v[2] * P.s, h = v[3] * P.s; at = P3.point(P, v[0] + v[2] / 2, v[1] + v[3] / 2, 0); tv = a > 1 ? 0.34 : 0.34 / a;
-      var d = Math.max(h / 2 / tv, w / 2 / tv / a) * (v[4] ? 1.2 : 1.07), to = sub(PILOT, at), l = len(to);            // a little from your own side, so you see its depth
+      var P = v[4] ? P3.CONS : P3.FACE, w = v[2] * P.s, h = v[3] * P.s, ax = v[0] + v[2] / 2, ay = v[1] + v[3] / 2; tv = a > 1 ? 0.34 : 0.34 / a;
+      var d = Math.max(h / 2 / tv, w / 2 / tv / a) * (v[4] ? 1.2 : 1.07), sc = v[5];
+      if (sc) { ax = onto(ax, tv * a * d / P.s, sc[0], sc[2]); ay = onto(ay, tv * d / P.s, sc[1], sc[3]); }
+      at = P3.point(P, ax, ay, 0); var to = sub(PILOT, at), l = len(to);            // a little from your own side, so you see its depth
       var up = v[4] ? [0, 0.22, -0.16] : [0, 0, 0];                                       // (over the throttle, which is in front of the console)
       var dir = [0, 1, 2].map(function (i) { return P.n[i] * 0.78 + to[i] / l * 0.22 + up[i]; }), n = len(dir);
       eye = [0, 1, 2].map(function (i) { return at[i] + dir[i] / n * d; });
     } else { eye = v.eye; at = v.at; tv = v.across ? clamp(v.across / a, v.min || 0.3, 0.8) : clamp(0.7 / a, 0.315, 0.6); }
-    var q = sub(at, eye); return { eye: eye, yaw: Math.atan2(q[2], q[0]), pit: Math.atan2(q[1], Math.hypot(q[0], q[2])), tv: tv };
+    var q = sub(at, eye); return { eye: eye, yaw: Math.atan2(q[2], q[0]), pit: Math.atan2(q[1], Math.hypot(q[0], q[2])), tv: tv, r: len(q) };
+  }
+  // The steps' moves, and the ones to a part you tapped: planned ahead, at an even pace (freecam.js: route), out of the cabin and back in by the door's window.
+  // w: where it should be now. When that's somewhere else all of a sudden, a new move sets off from wherever the camera is. own: a turn of the head on top of it
+  function plain(w) { return [w.eye[0], w.eye[1], w.eye[2], w.yaw, w.pit, w.tv, w.r]; }
+  function apart(a, b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) + Math.abs(Math.atan2(Math.sin(a[3] - b[3]), Math.cos(a[3] - b[3]))) + Math.abs(a[4] - b[4]) + Math.abs(a[5] / b[5] - 1); }
+  function gliding(w, own, dt) {
+    var c = C.cam, W = plain(w), g = C.goal, r = C.clr, key = [C.view, (C.near || []).join(), r.w, r.full].join("|"), G = C.glide, q, m, k, i;
+    // (the box over the panel opening or closing makes the picture lower bit by bit: that isn't a new place)
+    if (!g || (apart(g.W, W) > 1e-4 && !(g.key === key && Math.abs(g.h - r.h) > 0.01))) {
+      G = C.glide = set([c.eye[0], c.eye[1], c.eye[2], c.yaw - own, c.pit, c.tv, c.r || 2], W); G.W = W; G.t = 0; G.v = C.moved;
+    }
+    C.goal = { W: W, key: key, h: r.h };
+    if (G) {
+      G.t += dt;
+      if (G.t >= G.T) { C.glide = G = null; C.moved = null; }
+      else {
+        q = G.at(G.t); k = G.done(G.t); m = (1 - Math.exp(-6 * G.t)) / 6 * (1 - k);
+        for (i = 0; i < 7; i++) q[i] += k * (W[i] - G.W[i]) + (G.v && i < 5 ? G.v[i] * m : 0);
+        if (dt > 0) { C.moved = G.last ? q.slice(0, 5).map(function (x, n) { return (x - G.last[n]) / dt; }) : null; G.last = q; }
+      }
+    }
+    q = q || W; m = apart(q, W);
+    k = apart([c.eye[0], c.eye[1], c.eye[2], c.yaw, c.pit, c.tv], [q[0], q[1], q[2], q[3] + own, q[4], q[5]]);
+    c.eye = [q[0], q[1], q[2]]; c.yaw = q[3] + own; c.pit = q[4]; c.tv = q[5]; c.r = q[6];
+    C.moving = m > 0 || k > 1e-6; C.motion = m + (dt > 0 ? 0.4 * Math.abs(own - (C.own || 0)) / dt : 0); C.own = own;
+  }
+  function set(A, W) {
+    var Sc = Scn(), E = Sc && Sc.way, eye = [A[0], A[1], A[2]], to = [W[0], W[1], W[2]], v = E && len(sub(to, eye)) > 2 ? E(eye, to) : null, L = [], at = null, i, f, inn = Sc && Sc.aboard && Sc.aboard(eye) === 1 && Sc.aboard(to) === 1;
+    function mid(a, b, t) { return [0, 1, 2].map(function (n) { return lerp(a[n], b[n], t); }); }
+    function leg(a, b, n) { for (var j = L.length ? 1 : 0; j <= n; j++) L.push(mid(a, b, j / n)); }
+    if (v) for (i = 1; i <= 16; i++) { at = mid(eye, v, i / 16); if (E(at, to, true) && (i > 15 || E(f = mid(eye, v, (i + 1) / 16), to, true))) { at = i > 15 ? at : f; break; } }
+    if (at) { f = clamp(len(sub(at, eye)) / Math.max(0.1, len(sub(at, eye)) + len(sub(to, at))), 0.12, 0.88); leg(eye, at, Math.round(72 * f)); leg(at, to, 72 - Math.round(72 * f)); L.corner = true; } else leg(eye, to, 60);
+    return window.ChairFlyingFree.route(L, A, W, function (q) { return inn && q[0] > 0.3 && Sc.aboard(q) === 1; }, C.calm ? 1 : 0.72);
   }
   function camera(dt) {
     clearArea(dt); C.since += dt;
@@ -796,13 +852,15 @@
     }
     if (C.cam) C.cam.free = !!fp;
     if ($("ck-back") && $("ck-back").hidden === !!fp) $("ck-back").hidden = !fp;
-    var w = C.free2 || spot((C.near && around(C.near)) || viewOf(C.view)), c = C.cam, p = step(), t = C.lookT;
+    var w = C.free2 || spot((C.near && around(C.near)) || viewOf(C.view)), c = C.cam, p = step(), t = C.lookT, own = 0;
     if (!C.free2 && p && p.look && C.view === "final") {                           // down final
-      var q = Scn() && Scn().sight && Scn().sight("final"); if (q) w.yaw = Math.atan2(q[0].at[2], q[0].at[0]) * smooth(t / 1.2);
+      var q = Scn() && Scn().sight && Scn().sight("final"); if (q) own = Math.atan2(q[0].at[2], q[0].at[0]) * smooth(t / 1.2) - w.yaw;
     }
-    if (!C.free2 && p && p.sweep && C.view === "ahead") w.yaw += lerp(lerp(0, -0.95, smooth((t - 2.6) / 1.5)), 0.95, smooth((t - 5) / 2.6)) * (1 - smooth((t - 8.6) / 1.5));   // left, right, and ahead again
-    if (!c) { C.cam = { eye: w.eye.slice(), yaw: w.yaw, pit: w.pit, tv: w.tv }; C.moving = true; C.motion = 1; return; }
-    // (a step's own moves start gently and are slow enough to follow, the long ones out of the cabin and back most of all; what you tap yourself comes quicker)
+    if (!C.free2 && p && p.sweep && C.view === "ahead") own += lerp(lerp(0, -0.95, smooth((t - 2.6) / 1.5)), 0.95, smooth((t - 5) / 2.6)) * (1 - smooth((t - 8.6) / 1.5));   // left, right, and ahead again
+    if (!c) { C.cam = { eye: w.eye.slice(), yaw: w.yaw + own, pit: w.pit, tv: w.tv, r: w.r }; C.moving = true; C.motion = 1; C.goal = C.glide = C.moved = null; return; }
+    if (!C.free2 && !C.wayIn) return gliding(w, own, dt);
+    var b4 = [c.eye[0], c.eye[1], c.eye[2], c.yaw, c.pit]; w.yaw += own; C.goal = C.glide = C.moved = null;
+    // (yours, or on the way back from it)
     var far = Math.hypot(w.eye[0] - c.eye[0], w.eye[1] - c.eye[1], w.eye[2] - c.eye[2]), E = Scn() && Scn().way, m = 0;
     // (back from the free camera, from far away: with your eyes on the airplane until you're nearly in)
     C.wayIn = !!fp || (C.wayIn && far > 2);
@@ -820,6 +878,7 @@
     c.yaw += dy * f; c.pit += (w.pit - c.pit) * f; c.tv *= Math.pow(w.tv / c.tv, f);
     if (m <= 0.0012 && m > 0) { c.eye = w.eye.slice(); c.yaw = w.yaw; c.pit = w.pit; c.tv = w.tv; }      // (the last bit in one go, so the picture and the light on it both stand still)
     C.moving = m > 0; C.motion = m;
+    if (!C.free2 && dt > 0) C.moved = [c.eye[0], c.eye[1], c.eye[2], c.yaw, c.pit].map(function (x, i) { return (x - b4[i]) / dt; });
   }
 
   /* ---------------- the yellow light on the part, and its name ---------------- */
@@ -872,7 +931,7 @@
   }
   // The name goes beside the light: under it, over it, or to a side, where there's room and it covers no other light.
   // SIDE: parts with something to read right under them say which side to try first (u under, o over, r right, l left)
-  var SIDE = { "ref-rpm": "rlou", "ref-oilp": "rlou", "ref-oilt": "rlou", "ref-fuel": "rlou", "ref-volts": "rlou", "lamp-gen": "rlou", "lamp-bat": "lrou", "ref-hdg": "ourl", "ref-g5-hdg": "ourl", "g3x-hdg": "olru", "r-pump": "ourl", "r-ldg": "ourl", "r-nav": "ourl", rockers: "rlou", valve: "lour", key: "olru", b30: "lour", b25: "rolu", "ref-g5-baro": "ourl", "g3x-baro": "ourl" };
+  var SIDE = { "ref-rpm": "rlou", "ref-oilp": "rlou", "ref-oilt": "rlou", "ref-fuel": "rlou", "ref-volts": "rlou", "lamp-gen": "rlou", "lamp-bat": "lrou", "ref-hdg": "ourl", "ref-g5-hdg": "ourl", "g3x-hdg": "olru", "r-pump": "ourl", "r-ldg": "ourl", "r-nav": "ourl", rockers: "rlou", valve: "lour", key: "olru", b30: "lour", b25: "rolu", "ref-g5-baro": "rlou", "g3x-baro": "rlou" };
   function tagAt(b, w, h, busy, side) {
     var c = C.clr, x = (b[0] + b[2]) / 2 - w / 2, y = (b[1] + b[3]) / 2 - h / 2, L = c.x + 6, R0 = c.x + c.w - w - 6, best = null;
     var P = { u: [x, b[3] + 13, "up"], o: [x, b[1] - 13 - h, "down"], r: [b[2] + 13, y, "left"], l: [b[0] - 13 - w, y, "right"] };
@@ -916,7 +975,7 @@
     if (C.tagA > 0) on.forEach(function (l) {
       if (!l.label) return;
       g.font = '700 13px "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-      var w = Math.min(g.measureText(l.label).width + 22, C.clr.w - 12), h = 27, q = tagAt(l.by, w, h, busy.concat(C.tagged), SIDE[l.id]); if (!q) return;
+      var w = Math.min(g.measureText(l.label).width + 22, C.clr.w - 12), h = 27, q = tagAt(l.by, w, h, busy.concat(C.tagged), /^ref-/.test(l.id) && l.by[3] - l.by[1] > 1.8 * (l.by[2] - l.by[0]) ? "uolr" : SIDE[l.id]); if (!q) return;      // (a tall bar has the next one's right beside it)
       var x = q[0], y = q[1], ax = clamp((l.by[0] + l.by[2]) / 2, x + 15, x + w - 15), ay = clamp((l.by[1] + l.by[3]) / 2, y + 9, y + h - 9);
       g.globalAlpha = C.tagA; g.fillStyle = "rgba(13,18,24,.9)"; g.beginPath();
       if (q[4] === "up") { g.moveTo(ax - 8, y + 1); g.lineTo(ax, y - 8); g.lineTo(ax + 8, y + 1); } else if (q[4] === "down") { g.moveTo(ax - 8, y + h - 1); g.lineTo(ax, y + h + 8); g.lineTo(ax + 8, y + h - 1); }

@@ -343,6 +343,12 @@
       var x = 846.6 + (n % 5) * 76, k = Math.floor(n / 5), y = [1840.9, 1948.3, 2054][k], w = b[0].split(" "), two = w.length > 1 && b[0].length > 5; under(x, y, 19.5, 7.4); y += [11.4, 15.3, 11.2][k];
       if (two) { word(w[0], x + 0.6, y, 15.9, WIDE[w[0]]); word(w[1], x + 0.6, y + 18.6, 15.9, WIDE[w[1]]); } else word(b[0], x + 0.4, y, 15.9, WIDE[b[0]]);
     });
+    // the maker's bird in thin lines, half behind the choke lever
+    (function () {
+      var K = 0.36 * CON[2] / 297, X = CON[0] + 0.315 * CON[2], Y = 2083.8 + 0.4 * (Y1 - 2083.8); function at(p) { return [X + (p[0] - 1169.5) * K, Y + (p[1] - 88) * K]; }
+      g.save(); g.globalAlpha = 0.72;
+      line([[1021, 90], [1137, 64], [1142, 66], [1178, 99], [1205, 64], [1318, 87], [1228, 92], [1188, 134], [1174, 134], [1126, 92], [1021, 90]].map(at), 1.15); line([[1212, 69], [1180, 107], [1146, 74]].map(at), 1); g.restore();
+    })();
     word("CABIN", 1149, 2102.7, 16.6, 48.2); word("HEAT", 1149, 2121.6, 16.6, 41.4); word("PULL", 1149.5, 2144.5, 16.6, 35.5); word("ON", 1149.8, 2158.6, 16.6, 21.4);
     return c;
   }

@@ -34,6 +34,7 @@ body.cockpit #app { --panel-h: 40vh; z-index: 3; }
 #ckp h2 { font-size: 19px; line-height: 1.25; margin: 2px 0 4px; }
 #ckp.good h2::after { content: " \2713"; color: var(--ok); }
 .ck-sec { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--muted); }
+@media (max-width: 480px) { #ckcap.long { font-size: 12.5px; line-height: 1.3; } }      /* (the ATIS: so COM 1 stays in sight above it) */
 @media (max-width: 480px) and (max-aspect-ratio: 11/10) {      /* a phone upright: five things in the top bar, each on one line */
   .ck-top { gap: 6px; } .ck-top .icon-btn { flex: none; padding: 0 10px; white-space: nowrap; }
   .ck-top .free-btn { font-size: 0; } .ck-top .free-btn svg { margin: 0; } .ck-title { min-width: 0; padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; }

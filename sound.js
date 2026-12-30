@@ -469,6 +469,17 @@
     fetchClips: function (files) { files.forEach(getClip); },
     // Said, and not likely to be said again soon: let go of the unpacked sound (the download is kept), so a long talk doesn't fill the memory.
     forget: function (file) { delete clipBuffers[file]; },
+    // The oil tank's gurgle, when the propeller has been turned long enough: a run of soft bubbles.
+    gurgle: function () {
+      if (!ctx || !enabled || ctx.state !== "running") return;
+      var t = ctx.currentTime + 0.05, lp = ctx.createBiquadFilter(), i; lp.type = "lowpass"; lp.frequency.value = 900; lp.connect(master);
+      for (i = 0; i < 17; i++) {
+        var o = ctx.createOscillator(), g = ctx.createGain(), f = 120 + Math.random() * 150, d = 0.055 + Math.random() * 0.06;
+        o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * (1.6 + Math.random() * 0.7), t + d);
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16 * Math.min(1, (i + 3) / 6) * Math.min(1, (18 - i) / 6), t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + d);
+        o.connect(g); g.connect(lp); o.start(t); o.stop(t + d + 0.02); t += d * (0.7 + Math.random() * 0.9);
+      }
+    },
     // Read a step's words and say the radio part, if it has one.
     // 'Radio: "..."' and 'Read back: "..."' are the pilot; 'Tower: "..."' is Tower; 'Say "..."' is a callout.
     _state: function () {   // for testing only

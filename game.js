@@ -710,7 +710,8 @@
     var showing = -1;       // the walk-around: the step just done, while the camera still shows what it did. Its card stays, in green,
                             // and the next step's words come when the camera sets off for its part (or with a tap on Next)
 
-    var bonus = false;      // the walk-around: the step's bonus is open
+    var bonus = -1;         // the walk-around: which of the step's bonuses is open (-1: none)
+    var moved = {};         // the doors and switches it has worked, if any: they go back when it's closed
     var quiet = 0;          // till then a tap is only the second half of a double tap: the strip under your finger has just changed
 
     // Move the airplane on the map to where this phase starts.
@@ -766,8 +767,8 @@
       var want = steps[next], told = showing < 0 && Voice.stops(want, "look"), list, first;
       quiet = Date.now() + 400;
       Voice.stop();
-      if (bonus) { bonus = false; bonusShown(want); }
-      if (Scene.doors) Scene.doors(S.doors);
+      if (bonus >= 0) { bonus = -1; bonusShown(want); }
+      putBack();
       if (Scene.doors && showing < 0 && asStops(want.look).some(function (q) { return q.doors && q.doors.E && q.doors.E.open; })) Scene.doors({ E: { handle: 1, open: 0 } }, true);      // (the screens: off, so that they start up again)
       replayed = false;
       if (showing >= 0) { fresh = true; list = lead(want); }
@@ -777,40 +778,65 @@
       if (Scene.doors) ["Z", "P"].forEach(function (k) { var d = {}; if (first[k]) { d[k] = first[k]; Scene.doors(d); } });      // (the seats or the head pad stay out if they are)
     }
 
-    // A step's bonus (in data.js): something worth knowing that isn't on the checklist. A small button under the step; tapped, the camera goes there
-    // and it's explained, and tapped once more it's back at the step. It counts for nothing.
-    function bonusHtml(q) {
-      return bonus ? '<div class="card bonus-card" aria-live="polite"><div class="label">Bonus, not on the checklist</div><strong>' + esc(q.title) + '</strong><p>' + fill(q.text) + '</p><button class="bonus-btn" id="bonus-go">Back to the step</button></div>'
-        : '<button class="bonus-btn" id="bonus-go"><b>Bonus</b><span>' + esc(q.ask) + '</span></button>';
+    // A step's bonuses (in data.js): what a part is (what: names from the scenario's explain list) and other things worth knowing that aren't on the checklist (bonus).
+    // Small buttons under the step; tapped, the camera goes there and it's explained, and tapped once more it's back at the step. They count for nothing.
+    function extras(step) {
+      return [].concat(step.what || []).map(function (k) { return (S.scenario.explain || {})[k]; }).concat(step.bonus || []).filter(Boolean);
+    }
+    function bonusHtml(list) {
+      return list.map(function (q, i) {
+        return i !== bonus ? '<button class="bonus-btn" data-bonus="' + i + '"><b>Bonus</b><span>' + esc(q.ask) + '</span></button>'
+          : '<div class="card bonus-card" aria-live="polite">' + (q.is
+            ? '<div class="label">Bonus: good to know</div><strong>' + esc(q.ask) + '</strong><p class="short">' + esc(q.title) + '.</p><p>' + fill(q.is) + '</p><p>' + fill(q.why) + '</p><p><b>' + esc(q.bad[0]) + ':</b> ' + fill(q.bad[1]) + '</p>'
+            : '<div class="label">Bonus, not on the checklist</div><strong>' + esc(q.title) + '</strong><p>' + fill(q.text) + '</p>') +
+            '<button class="bonus-btn" data-bonus="' + i + '">Back to the step</button></div>';
+      }).join("");
     }
     function bonusShown(step) {
-      document.getElementById("bonus").innerHTML = bonusHtml(step.bonus); on("#bonus-go", bonusGo);
-      app.querySelector(".bonus-pill").classList.toggle("on", bonus);
+      document.getElementById("bonus").innerHTML = bonusHtml(extras(step)); on("#bonus [data-bonus]", bonusTap);
+      app.querySelector(".bonus-pill").classList.toggle("on", bonus >= 0);
+    }
+    function bonusTap(el) { bonusGo(+el.dataset.bonus); }
+    // What a bonus opened, moved or switched on goes back to how it is at the step
+    function putBack() {
+      if (!Scene.doors) return;
+      var d = {}, k;
+      for (k in moved) d[k] = { handle: k === "L" || k === "R" || k === "C" || k === "G" ? 0 : 1, open: 0 };
+      for (k in S.doors) d[k] = S.doors[k];
+      moved = {}; Scene.doors(d);
     }
     var bonusGo = null;
     function wireBonus(step) {
-      bonusGo = go;
-      function go() {
+      var list = extras(step);
+      bonusGo = function (i) {
         if (busy || Date.now() < quiet) return;
-        var q = step.bonus;
-        bonus = !bonus; quiet = Date.now() + 400;
+        var open = i !== bonus, q = list[i], look = open && (Voice.stops({ voice: { look: q.voice } }, "look") || q.look);
+        bonus = open ? i : -1; quiet = Date.now() + 400;
         Voice.stop();
         if (S.sceneAt !== null && Scene.walk) {
-          if (replayed && Scene.doors) Scene.doors(S.doors);                         // (an earlier step was looked at again: its doors go back)
+          putBack();                                                                 // (also what an earlier step showed, looked at again just before)
           replayed = false;
-          Scene.walk(bonus ? Voice.stops({ voice: { look: q.voice } }, "look") || q.look : asStops(step.look).slice(0, 1));      // (closed: only back out, to the step's first view, without a word)
-          if (q.doors && Scene.doors) Scene.doors(q.doors);                          // (the seats stay out on the way, there and back)
+          Scene.walk(open ? look : asStops(step.look).slice(0, 1));                  // (closed: only back out, to the step's first view, without a word)
+          if (open) [q.doors].concat(q.look.map(function (s) { return s.doors; })).forEach(function (D) { for (var k in D || {}) moved[k] = 1; });
+          if (q.doors && Scene.doors && (open || q.doors.Z)) Scene.doors(q.doors);   // (the seats stay out on the way, there and back)
         }
         bonusShown(step);
-        var seen = bonus ? document.getElementById("bonus") : app.querySelector(".seg-head");
+        var seen = open ? document.querySelector(".bonus-card") : app.querySelector(".seg-head");
         if (seen.scrollIntoView) seen.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      }
-      on("#bonus-go, .bonus-pill", go);
+      };
+      on("#bonus [data-bonus]", bonusTap);
+      // (on a phone, beside the section's name: opens the only one, or shows the list of them; closes the one that's open)
+      on(".bonus-pill", function () {
+        if (bonus >= 0) bonusGo(bonus);
+        else if (list.length < 2) bonusGo(0);
+        else document.getElementById("bonus").scrollIntoView({ block: "center", behavior: "smooth" });
+      });
     }
 
     function draw(there) {
       var finished = next >= steps.length;
-      bonus = false;
+      bonus = -1;
+      for (var mk in moved) { putBack(); break; }                                    // (a bonus was still open)
 
       // The situation follows the flight: the latest finished step that has
       // its own situation wins, otherwise the phase's starting situation.
@@ -849,12 +875,13 @@
       var doMode = !!S.scenario.doSteps;
       if (doMode) { decoys = []; choices = [{ s: next }]; S.partDone = done.length / steps.length; }   // (the progress bar moves with each check)
 
+      var more = doMode && !finished ? extras(want) : [];
       var againHtml = doMode && want.look && S.sceneAt !== null && Scene.walk ? '<button class="again-btn" id="again"><span aria-hidden="true">\u21bb</span> Repeat</button>' : '';
 
       render(
         header() +
-        '<div class="seg-head"><h2>' + (seg.isProblem ? "⚠️ " : "") + esc(seg.name) + '</h2>' + (doMode && showing < 0 && want.bonus ? '<button class="bonus-pill" aria-label="Bonus: ' + esc(want.bonus.ask) + '">Bonus</button>' : '') +
-        (finished ? '' : '<div class="counter">' + (doMode ? 'Step ' : 'Tap step ') + (showing >= 0 ? showing + 1 : next + 1) + ' of ' + steps.length + '</div>' +
+        '<div class="seg-head"><h2>' + (seg.isProblem ? "⚠️ " : "") + esc(seg.name) + '</h2>' + (doMode && showing < 0 && more.length ? '<button class="bonus-pill" aria-label="' + (more.length > 1 ? more.length + ' bonuses' : 'Bonus: ' + esc(more[0].ask)) + '">Bonus' + (more.length > 1 ? ' <b>' + more.length + '</b>' : '') + '</button>' : '') +
+        (finished ? '' : '<div class="counter">' + (doMode ? '<span>Step </span>' : 'Tap step ') + (showing >= 0 ? showing + 1 : next + 1) + ' of ' + steps.length + '</div>' +
           (done.length ? '<button class="undo-btn" id="undo" aria-label="Go back one step">↩ Back</button>' : '')) + '</div>' +
         (situation ? '<div class="card situation' + (seg.isProblem ? ' problem-card' : '') + (changed ? ' updated' : '') +
           '" aria-live="polite"><div class="label">' +
@@ -871,7 +898,7 @@
                 ? '<button class="big-btn step-btn" data-s="' + c.s + '">' + fill(steps[c.s].text) +
                   (doMode && steps[c.s].why ? '<span class="sub">' + fill(steps[c.s].why) + '</span>' : '') + (doMode ? '<span class="go">Checked</span>' : '') + '</button>'
                 : '<button class="big-btn step-btn" data-w="' + c.w + '">' + esc(decoys[c.w]) + '</button>';
-            }).join("") + againHtml + (doMode && want.bonus ? '<div id="bonus">' + bonusHtml(want.bonus) + '</div>' : '')) +
+            }).join("") + againHtml + (doMode && more.length ? '<div id="bonus">' + bonusHtml(more) + '</div>' : '')) +
         (past.length ? '<h3 class="done-title">Done</h3><ol class="done-list">' + doneHtml + '</ol>' : '')
       );
       on("#again", again);
@@ -886,7 +913,7 @@
         return;
       }
 
-      if (doMode && showing < 0 && want.bonus) wireBonus(want);
+      if (doMode && showing < 0 && more.length) wireBonus(want);
       on("#go-on", function () { if (Date.now() > quiet) { Voice.stop(); goOn(); } });
       on("[data-again]", function (el) {             // a finished step, tapped: look at its part again
         // (as it was then: what it did, if it worked something, or its own again, with the doors and switches of that moment;

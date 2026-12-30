@@ -27,9 +27,16 @@
   // Other words the voice needs spelled out.
   // Fixes with a voice of their own (ElevenLabs, tools/make_holding_voices_elevenlabs.py), trying it out
   // before the rest get it. The others keep the first voice. Remove a fix here to switch it back.
-  var VOICE = { FINGR: "robert" };
-  // Where the FAA chart prints each fix's distance box, in miles from the fix (east, north, true), by VOR.
-  var DME_BOX = { FINGR: { BYP: [0.29, 2.26], CVE: [-1.38, -1.63], TTT: [-2.13, -0.5] } };
+  var VOICE = { FINGR: "robert", KNACK: "robert", KARLA: "robert", WILBR: "robert" };
+  // Where the FAA chart prints each fix's distance box, in miles from the fix (east, north, true), by VOR. IKOYA, CAINE and OKUCI are
+  // the first fix on their airway: it's the plain number beside the line. No entry: the chart doesn't print that one (DECAP's is cut off where two FAA charts meet).
+  var DME_BOX = {
+    FINGR: { BYP: [0.29, 2.26], CVE: [-1.38, -1.63], TTT: [-2.13, -0.5] }, IKOYA: { BYP: [-0.62, 5.68] }, KNACK: { TTT: [-1.28, -1.5] },
+    KARLA: { BYP: [1.62, 1.16] }, WILBR: { BYP: [0.37, 1.88] }, SASIE: { FUZ: [-1.63, -1.34] }, NOBLY: { TTT: [-1.69, -1] },
+    TRISS: { TTT: [-1.86, -0.07], CVE: [-1.72, -1.14] }, SOLDO: { CVE: [-2.11, 0.65], TTT: [-1.98, -0.56] }, KEYEG: { BYP: [0.85, 2.19] },
+    CAINE: { BYP: [2.54, -2.84] }, OKUCI: { BYP: [-1.98, -0.78] }, TADDI: { CVE: [-0.46, -1.99] }, GRABE: { FUZ: [-0.28, -2.07] },
+    ADDVL: { TTT: [-1.48, -1.76] }
+  };
   var SAY = { Bonham: "bonnum", V15: "fifteen", V16: "sixteen", V573: "five seventy-three" };
   var HOME = "TKI", SPOTS = [], LAT0 = D.airports[HOME].at[0], LON0 = D.airports[HOME].at[1];
 
@@ -75,9 +82,15 @@
   });
   var DEEP = 160;                                   // pixels per mile you can zoom in to
   // A fix's printed triangle, in miles from the fix (east, north, true): the middle of its line, and how thick that is.
-  var TRIANGLE = [[-0.003, 0.327], [-0.342, -0.221], [0.357, -0.217]], TRIANGLE_LINE = 0.064, TRIANGLES = ["FINGR"];
+  var TRIANGLE = [[-0.003, 0.327], [-0.342, -0.221], [0.357, -0.217]], TRIANGLE_LINE = 0.064;
+  var PRINT = { DECAP: 1.44 };         // east of the area chart: the chart around it prints everything this much bigger
   // Where the chart prints a fix's name, in miles from it (true): west, south, east, north. Our labels keep off it.
-  var NAME_AT = { FINGR: [-1.77, 0.6, -0.24, 1.02] };
+  var NAME_AT = {
+    FINGR: [-1.77, 0.6, -0.24, 1.02], IKOYA: [0.59, 0.41, 2.1, 0.83], KNACK: [0.85, -0.13, 2.67, 0.28], KARLA: [-2.63, -0.75, -1.03, -0.32],
+    WILBR: [0.63, -0.35, 2.13, 0.05], SASIE: [-0.02, -0.97, 1.33, -0.57], NOBLY: [-2.16, 0.53, -0.5, 0.96], TRISS: [-1.45, 0.68, -0.17, 1.08],
+    SOLDO: [-1.75, -1.67, 0.08, -1.25], KEYEG: [0.72, -0.35, 3.05, 1.25], CAINE: [0.24, 0.61, 1.79, 1.04], OKUCI: [-0.12, 0.55, 1.55, 0.97],
+    TADDI: [0.66, -0.88, 2.12, -0.47], GRABE: [-1.56, 0.76, 0.06, 1.17], ADDVL: [0.5, -0.64, 2.2, -0.22], DECAP: [-1.02, 1.12, 1.4, 1.72]
+  };
 
   // Fetch the sharp pieces round a fix before they're needed, so the hold is sharp the moment it shows.
   function sharpen(at) {
@@ -144,10 +157,12 @@
         var p = nm(id === HOME ? D.airports[HOME].at : place(id).at); if (!seen(p, 60)) return;
         var on = picked === id; if (!onPick && !on) return;
         var x = X(p), y = Y(p), r = big ? 17 : 11, cls = (id === HOME ? " apt" : "") + (on ? " on" : "");
-        if (on && view.k >= 40 && TRIANGLES.indexOf(id) >= 0) {            // close in, its own triangle lights up: the ring would sit inside it
-          s += '<path class="hspot on htri" style="stroke-width:' + (TRIANGLE_LINE * view.k).toFixed(2) + 'px" d="M' + TRIANGLE.map(function (q) { return (x + q[0] * view.k).toFixed(2) + " " + (y - q[1] * view.k).toFixed(2); }).join("L") + 'Z"/>';
+        if (on && view.k >= 40 && D.fixes[id]) {            // close in, its own triangle lights up: the ring would sit inside it
+          var z = view.k * (PRINT[id] || 1);
+          s += '<path class="hspot on htri" style="stroke-width:' + (TRIANGLE_LINE * z).toFixed(2) + 'px" d="M' + TRIANGLE.map(function (q) { return (x + q[0] * z).toFixed(2) + " " + (y - q[1] * z).toFixed(2); }).join("L") + 'Z"/>';
           return;
         }
+        if (on && D.vors[id] && view.k >= 40) { r = Math.max(r, view.k * 0.78); cls += " htri"; }              // round a VOR's whole symbol, not inside it
         s += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r + '" class="hspot' + cls + '"/>';
         if (view.k >= 14 || !onPick) return;                              // (on a hold, picture() puts the name where there's room)
         var l = NAME_LEFT.indexOf(id) >= 0, w = id.length * 7.4 + 8, bx = l ? x - r - 2 - w : x + r + 2;
@@ -667,7 +682,8 @@
   function milesBox(T, sc) {
     var at = (DME_BOX[sc.place.id] || {})[sc.station]; if (!at) return null;
     var v = D.vors[sc.station].var * Math.PI / 180, q = T.at(sc, { x: at[0] * Math.cos(v) - at[1] * Math.sin(v), y: at[0] * Math.sin(v) + at[1] * Math.cos(v) });
-    return { x: q.x, y: q.y, w: T.k() * 0.9, h: T.k() * 0.9 };
+    var w = T.k() * 0.9 * (PRINT[sc.place.id] || 1);
+    return { x: q.x, y: q.y, w: w, h: w };
   }
   // A hold as small boxes, for labels to keep off: its outline and its middle.
   function holdBoxes(T, sc, turns) {
@@ -1666,7 +1682,7 @@
   // Things to light up. Each gives a function (T, sc) that draws it.
   var LIT = {
     // The chart's own distance box for this fix and VOR (the boxed miles printed beside the fix), when we know where it is.
-    box: function (T, sc) { var q = milesBox(T, sc); return q ? ringAt(T, q, Math.max(14, T.k() * 0.8), " hlit-box") : ""; },
+    box: function (T, sc) { var q = milesBox(T, sc); return q ? ringAt(T, q, Math.max(14, q.w * 0.89), " hlit-box") : ""; },
     ring: function (p) { return function (T, sc) { return ringAt(T, T.at(sc, val(p, sc)), Math.max(24, T.k() * 0.47)); }; },
     // The hold's whole side of the course line, a wide band from the course out past the racetrack.
     side: function (T, sc) {
