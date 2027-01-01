@@ -7,13 +7,13 @@ plays them for the fixes in its VOICE list and keeps the first voice for the res
 has everything (tools/check_holding_voices.py says so); the first voice's clips stay, so a fix can switch back.
 A line that's already recorded, for any fix, isn't asked for again.
 
-The lines are read in one go, like one talk, and cut apart by ElevenLabs' own timings: that keeps the tone the same.
+The lines are read in batches, each like one talk, and cut apart by ElevenLabs' own timings: that keeps the tone the same.
 A line more than OFF semitones from the voice's usual pitch is read again, and the nearest reading is kept.
 
 The ElevenLabs key is read from a file outside the repo (it is never written anywhere):
   %USERPROFILE%\\Elevenlabs-key.txt
-Robert costs about 0.43 credits a letter: about 150 for a fix with one radial. All the fixes left in v243 came to
-about 3,000 credits, the two VORs to 2,400 more (each has 36 radials).
+Robert costs about 0.43 credits a letter: about 150 for a fix with one radial. All 12 fixes left in v243 took
+about 3,900 credits with retakes; the two VORs would take about 2,800 (each has 36 radials).
 Add the fix to VOICE, run list_walk_lines.py (it writes tools/holding-walk-lines-<fix>.json), then with the voices venv:
   python tools\\make_holding_voices_elevenlabs.py robert KNACK KARLA [max=<credits>] [dry]
 max: ask for nothing that would go over this many credits. dry: only say what's missing and what it would cost.
@@ -46,6 +46,7 @@ VOICE_ID, MODEL, STABILITY = VOICES[NAME]["id"], VOICES[NAME]["model"], VOICES[N
 RATE = 24000
 OFF = 2.0           # semitones from the voice's usual pitch before a clip is redone
 TRIES = 3
+BATCH = 1500         # letters in one reading
 COST = 0.43          # credits a letter (from ElevenLabs' own count, for Robert)
 
 
@@ -92,6 +93,18 @@ def todo(fixes):
 
 def cost(said):
     return int(COST * sum(len(s) + 2 for s in said) + 1)
+
+
+def parts(lines, said):
+    """The lines in batches of up to BATCH letters: a very long reading can drift."""
+    out, n = [[]], 0
+    for t in lines:
+        if out[-1] and n + len(said[t]) > BATCH:
+            out.append([])
+            n = 0
+        out[-1].append(t)
+        n += len(said[t]) + 2
+    return out
 
 
 spent = []
@@ -155,7 +168,12 @@ def main():
             if sum(spent) + cost([group[t] for t in left]) > most:
                 print("stopping here: the next reading would go over", most, "credits")
                 break
-            got = ask(key, [group[t] for t in left], 0.9 if teach else 0.85)   # calm and slowish (the user asked); the clearance a bit slower
+            got = []
+            for part in parts(left, group):
+                new = ask(key, [group[t] for t in part], 0.9 if teach else 0.85)   # calm and slowish (the user asked); the clearance a bit slower
+                if not new:
+                    break
+                got += new
             if not got:
                 break
             usual = usual or float(np.median([c[1] for c in got if c[1]]))

@@ -149,14 +149,25 @@
       '<h3>1. Pick your aircraft type</h3>' + types +
       (window.ChairFlyingHolding ? '<h3>Instrument practice</h3><button class="big-btn" id="holding">Holding Practice' +
         '<span class="sub">Copy a holding clearance near McKinney and work it out step by step</span></button>' : '') +
-      '<p class="footer-note">Practice only. Always fly by your POH, checklists and instructor.</p>'
+      (window.ChairFlyingIFR ? '<button class="big-btn" id="ifr">Garmin and IFR practice' +
+        '<span class="sub">Play with the screens, copy clearances, read approach plates, fly an approach</span></button>' : '') +
+      (window.ChairFlyingLook ? '<h3>Sky</h3><div class="chips look" role="group" aria-label="Dark or light">' + [["auto", "Same as device"], ["light", "Light"], ["dark", "Dark"]].map(function (l) {
+        return '<button class="chip" data-look="' + l[0] + '" aria-pressed="' + (l[0] === window.ChairFlyingLook.get()) + '">' + l[1] + '</button>';
+      }).join("") + '</div>' : '') +
+      '<p class="footer-note">Practice only. Always fly by your POH, checklists and instructor.<br>Airport map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>'
     );
     on("[data-type]", function (el) {
       S.type = el.dataset.type;
       showPlanes();
     });
+    on("[data-look]", function (el) {
+      window.ChairFlyingLook.set(el.dataset.look);
+      app.querySelectorAll("[data-look]").forEach(function (b) { b.setAttribute("aria-pressed", b === el); });
+    });
     var hold = document.getElementById("holding");
     if (hold) hold.onclick = function () { window.ChairFlyingHolding.open(showHome); };
+    var ifr = document.getElementById("ifr");
+    if (ifr) ifr.onclick = function () { window.ChairFlyingIFR.open(showHome); };
   }
 
   /* ---------------- screen 2: pick airplane ---------------- */

@@ -1,0 +1,54 @@
+/* Garmin and IFR practice (ifr.js) */
+.if-chips { margin: 0 0 14px; } .if-chips .chip { flex: 1 1 auto; padding-left: 10px; padding-right: 10px; text-align: center; } .if-help { margin: 6px 0 0; font-size: 14px; color: var(--muted); } .chips + .if-help { margin: -4px 0 14px; }
+body.if-on #app h3 { margin: 18px 0 8px; }
+
+/* a clearance */
+.if-tag { margin-bottom: 10px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.if-clr .big-btn { margin-bottom: 8px; }
+.if-speed { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; font-size: 14px; color: var(--muted); } .if-speed input { flex: 1; min-width: 0; height: 34px; accent-color: var(--accent); } .if-speed b { width: 46px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+.if-seg { display: flex; align-items: center; gap: 4px; margin: 0 0 12px; padding: 4px; border-radius: 13px; background: var(--bg); border: 1px solid var(--line); } .if-seg span { padding: 0 8px; font-size: 13.5px; font-weight: 700; }
+.if-seg button { flex: 1; min-height: 40px; padding: 0 6px; border: 0; border-radius: 9px; background: none; font-size: 14.5px; font-weight: 600; cursor: pointer; } .if-seg button.on { background: var(--accent); color: var(--accent-ink); }
+.if-paper { margin: 6px 0 2px; }
+.if-boxes label { display: grid; grid-template-columns: minmax(104px, 32%) 1fr; align-items: center; gap: 2px 10px; padding: 6px 0; border-top: 1px solid var(--line); } .if-boxes label:first-child { border-top: 0; }
+.if-boxes label > b { display: none; } .if-boxes label > span { font-size: 15px; font-weight: 600; }
+.if-boxes.craft label { grid-template-columns: 30px minmax(96px, 28%) 1fr; } .if-boxes.craft label > b { display: block; font-size: 24px; line-height: 1; color: var(--accent); }
+.if-boxes input { width: 100%; min-width: 0; min-height: 46px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font: 600 17px/1.2 ui-monospace, "SF Mono", Consolas, Menlo, monospace; text-transform: uppercase; } .if-boxes input::placeholder { color: var(--muted); opacity: .75; font-weight: 400; font-size: 14.5px; text-transform: none; }
+.if-boxes input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.if-boxes em { grid-column: 1 / -1; font-style: normal; font-size: 15px; } .if-boxes .ok em { display: none; } .if-boxes .no em::before, .if-boxes .part em::before { content: "It was: "; color: var(--muted); }
+.if-boxes .ok input { border-color: var(--ok); background: var(--ok-soft); } .if-boxes .no input { border-color: var(--bad); background: var(--bad-soft); } .if-boxes .part input { border-color: var(--warn); background: var(--warn-soft); }
+.if-was h3 { margin-top: 0 !important; } .if-said { margin: 0 0 10px; font-size: 16px; } .if-said small { display: block; font-size: 13px; font-weight: 700; color: var(--muted); } .if-said.you { color: var(--accent); }
+.if-row { display: flex; flex-wrap: wrap; gap: 8px; } .if-tip { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px; }
+.if-mark { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 6px 4px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; cursor: pointer; } .if-mark span { flex: 0 0 34%; color: var(--muted); font-size: 15px; } .if-help + .if-mark { margin-top: 8px; } .if-mark:last-of-type { margin-bottom: 12px; }
+.if-mark i { flex: none; width: 24px; height: 24px; border: 2px solid var(--line); border-radius: 7px; } .if-mark[aria-pressed="true"] i { border-color: var(--ok); background: var(--ok); } .if-mark[aria-pressed="true"] i::after { content: "\2713"; display: block; color: #fff; font: 700 16px/20px sans-serif; text-align: center; }
+.if-tally { text-align: center; font-size: 15px; color: var(--muted); }
+
+/* a chart */
+.if-plate { position: relative; overflow: hidden; border-radius: var(--radius); background: #dfe4e8; touch-action: none; }
+.if-sheet { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #fff; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; } .if-sheet:active { cursor: grabbing; } .if-sheet img { display: block; pointer-events: none; } .if-sheet.glide { transition: transform .8s cubic-bezier(.35, 0, .2, 1); }
+.if-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .if-marks i { position: absolute; margin: calc(-2 * var(--b, 3px)); padding: calc(2 * var(--b, 3px)); box-sizing: content-box; border: var(--b, 3px) solid #f0a400; border-radius: calc(3 * var(--b, 3px)); animation: if-in .5s .25s ease-out both; } .if-marks .one { box-shadow: 0 0 0 4000px rgba(20, 30, 40, .3); }
+@keyframes if-in { from { opacity: 0; } }
+.if-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; } .if-zoom button { width: 44px; height: 44px; border: 0; border-radius: 11px; background: rgba(13, 20, 28, .8); color: #fff; font-size: 20px; cursor: pointer; }
+body.if-wide #app { max-width: 1400px; } .if-two { display: grid; gap: 14px; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); align-items: start; } .if-two .if-plate { height: calc(100vh - 90px); min-height: 320px; }
+.if-stop h2 { margin: 2px 0 6px; } .if-stop p { margin: 0; font-size: 18px; line-height: 1.45; } .if-stop small { color: var(--muted); font-weight: 700; }
+.if-nav { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; } .if-nav .chip { flex: 1; text-align: center; white-space: nowrap; } .if-nav .icon-btn { min-height: 50px; padding: 0 16px; } .if-nav .icon-btn:disabled { opacity: .35; } .if-go { background: var(--accent) !important; color: var(--accent-ink) !important; }
+#if-side .if-ans { margin-bottom: 8px; } #if-why { margin-top: 10px; }
+.if-over { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: #10171e; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); } .if-over[hidden] { display: none; }
+.if-overtop { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 16px; color: #fff; } .if-overtop .icon-btn { background: #ffd60a; color: #14181c; } .if-over .if-plate { flex: 1; border-radius: 0; } .if-list { width: min(560px, 100%); margin: 0 auto; padding: 8px 16px 24px; overflow: auto; }
+@media (max-width: 860px) {
+  .if-two { display: block; } .if-two .if-plate { position: sticky; top: 0; z-index: 2; height: 52vh; margin: 0 -16px 12px; border-radius: 0; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); } .if-stop { padding: 12px 14px; } .if-stop p { font-size: 16.5px; } #if-side .if-ans { padding: 11px 14px; min-height: 48px; }
+}
+
+/* in the cockpit's panel */
+#ckp .if-seg { background: var(--card); } #ckp .if-time button { min-width: 0; padding: 0; } #ckp .if-help { margin: -2px 0 9px; }
+.if-step { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; } .if-step span { flex: 1; font-size: 15px; font-weight: 700; } .if-step b { width: 76px; text-align: center; font-variant-numeric: tabular-nums; } .if-step button { width: 50px; min-height: 44px; border: 1px solid var(--line); border-radius: 11px; background: var(--card); font-size: 21px; cursor: pointer; }
+.if-try { margin: 0 0 9px; } .if-try summary { min-height: 40px; display: flex; align-items: center; font-size: 15px; font-weight: 700; cursor: pointer; } .if-try summary::before { content: "\25B8"; margin-right: 7px; } .if-try[open] summary::before { content: "\25BE"; }
+.if-task { display: flex; gap: 10px; width: 100%; margin: 0 0 6px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 11px; background: var(--card); text-align: left; font-size: 15.5px; font-weight: 600; line-height: 1.3; } button.if-task { cursor: pointer; }
+.if-task > span { flex: 1; min-width: 0; } .if-task small { display: block; margin-top: 3px; font-size: 14px; font-weight: 400; line-height: 1.38; }
+.if-task i { flex: none; width: 21px; height: 21px; border: 2px solid var(--muted); border-radius: 6px; font: 700 15px/17px sans-serif; text-align: center; color: #fff; } .if-task.ok i { border-color: var(--ok); background: var(--ok); } .if-task.ok i::after { content: "\2713"; } .if-task.no i { border-color: var(--bad); background: var(--bad); } .if-task.no i::after { content: "\2715"; } .if-task.help i { border-color: var(--warn); background: var(--warn); } .if-task.help i::after { content: "?"; }
+.if-task.now { border: 2px solid var(--accent); } .if-task.ok { opacity: .8; }
+.if-task span button { min-height: 40px; margin-top: 7px; padding: 0 13px; border: 1px solid var(--accent); border-radius: 10px; background: none; color: var(--accent); font-size: 14px; font-weight: 700; cursor: pointer; } .if-task:not(.now) span button { float: right; margin: -3px 0 -3px 8px; min-height: 34px; } .if-task span { display: block; }
+.if-atc { position: relative; margin: 0 0 9px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); font-size: 15px; line-height: 1.4; } .if-atc p { margin: 0 0 4px; } .if-atc .rb { color: var(--accent); } .if-atc button { min-height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: none; color: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+:root.dark .if-atc { background: #0d1217; border-color: transparent; color: #fff; } :root.dark .if-atc .rb { color: #7fd0ff; } :root.dark .if-atc button { border-color: #56616b; color: #dfe6eb; }
+/* What you filed: a hint under the clearance limit and under the route */
+.if-hints { padding: 0 0 8px 42px; } .if-paper + .if-hints { display: grid; gap: 8px; justify-items: start; padding: 0 0 6px; }
+.if-filed { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); font-size: 15.5px; line-height: 1.4; } .if-link { min-height: 32px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }

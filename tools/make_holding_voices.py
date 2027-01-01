@@ -28,7 +28,10 @@ TEACHER = {"voice": "af_heart", "speed": 0.82, "kbps": 64}   # a better MP3: eve
 OUT = os.path.join(ROOT, "voices", "holding")
 # Words the voice says wrong from their spelling, and the sounds to use instead (Kokoro's phonemes).
 # "Cowboy" came out as "cow by" (the user heard it); with "boy" stressed it's clear.
-SOUNDS = {"cowboy": ("kˈaʊbɔɪ", "kˈaʊ bˈoɪ")}
+SOUNDS = {"cowboy": ("kˈaʊbɔɪ", "kˈaʊ bˈoɪ"),
+          # Letters run together, the first a bit stronger (the user picked it for DME, 31 Dec 2026, and wants every abbreviation like it)
+          "v o r": ("vˈiː ˈoʊ ˈɑːɹ", "vˈiːoʊˌɑːɹ"), "a vor": ("vˌiːˌoʊˈɑːɹ", "vˈiːoʊˌɑːɹ"), "the vor": ("vˌiːˌoʊˈɑːɹ", "vˈiːoʊˌɑːɹ"),
+          "obs": ("ˌoʊbˌiːˈɛs", "ˈoʊbiːˌɛs"), "a. t. c.": ("ˈeɪ. tˈiː. sˈiː.", "ˈeɪtiːsˌiː")}
 WORDS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"]
 
 

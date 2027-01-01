@@ -127,6 +127,7 @@ def all_calls(data):
     return calls
 
 def main():
+    sys.exit("The pattern's calls are recorded by make_pattern_voices.py now (Bella and Nik). This one would take them out.")
     data = load_data()
     calls = all_calls(data)
     os.makedirs(OUT, exist_ok=True)

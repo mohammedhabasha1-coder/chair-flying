@@ -1,0 +1,75 @@
+/* The sky behind the menu pages (sky.js). Night in dark mode (html.dark, see look.js), a sunny day in light mode. Not in the cockpit or the 3D views (body.flying). */
+html:has(body:not(.flying)) { background: #a6d1f3; }
+body:not(.flying) { background: transparent; --muted: #3c5064; }
+body:not(.flying) .footer-note, body:not(.flying) .footer-note a { color: #26374a; }   /* (the small print ends up over the horizon) */
+body.flying > .sky { display: none; }
+.sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: linear-gradient(#9fcdf2 0%, #bfdff7 38%, #dceefb 68%, #f4f6f0 88%, #fbf1e0 100%); }
+.sky > * { position: absolute; }
+.sky .sun { right: -6vmax; top: -14vmax; width: 52vmax; height: 52vmax; background: radial-gradient(circle, #fffdf2 0 7%, rgba(255, 249, 222, .85) 10%, rgba(255, 246, 214, .42) 24%, rgba(255, 246, 214, .14) 44%, transparent 68%); }
+.sky .clouds { inset: 0 -6%; background: url(clouds.webp) 50% 100% / cover; }
+/* the day's only movement, besides the airplane: the clouds drift half a pixel a second, the glow round the sun slowly breathes */
+.sky .sun::after { content: ""; position: absolute; inset: -8%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 253, 242, .75) 6%, rgba(255, 251, 236, .34) 24%, rgba(255, 251, 236, .1) 46%, transparent 68%); opacity: .1; }
+@media (prefers-reduced-motion: no-preference) {
+  .sky .clouds { animation: sky-drift 240s ease-in-out infinite alternate; }
+  .sky .sun::after { animation: sky-glow 9s ease-in-out infinite alternate; }
+  .sky.quiet .clouds, .sky.quiet .sun::after { animation-play-state: paused; }
+}
+@keyframes sky-drift { from { transform: translateX(-4.5%); } to { transform: translateX(4.5%); } }
+@keyframes sky-glow { from { opacity: .05; transform: scale(.97); } to { opacity: .6; transform: scale(1.04); } }
+.sky > svg, .sky > canvas { left: 0; top: 0; width: 100%; height: 100%; }
+.sky .land { color: #a9c3bb; } .sky .land .back { color: #c7d9d8; }
+
+/* What belongs to the other mode is hidden with visibility, never display: then it keeps running unseen, and nothing starts over when you switch. */
+.sky .lamp, .sky .stars, .sky .glow, .sky .nav, .sky .beacon { visibility: hidden; }
+
+/* the chart lines: only beside the page's column, never behind its words; gone before the horizon */
+.sky .chart { opacity: .2; color: #1b5c96;
+  -webkit-mask: linear-gradient(90deg, #000 calc(50% - 330px), transparent calc(50% - 270px), transparent calc(50% + 270px), #000 calc(50% + 330px)), linear-gradient(#000 84%, transparent 92%); -webkit-mask-composite: source-in;
+  mask: linear-gradient(90deg, #000 calc(50% - 330px), transparent calc(50% - 270px), transparent calc(50% + 270px), #000 calc(50% + 330px)), linear-gradient(#000 84%, transparent 92%); mask-composite: intersect; }
+body.if-wide .sky .chart, body.holding .sky .chart { display: none; }   /* (those pages fill the window) */
+
+/* the little airplane: sky.js moves it */
+.sky .nav .flash { opacity: 0; }   /* (the strobe) */
+.sky .plane { left: 0; top: 0; width: 40px; height: 16px; color: #47647f; will-change: transform; } .sky .plane svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* what scrolls under these fades out */
+body:not(.flying) .flight-bar { background: rgba(190, 222, 246, .82); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+body.holding .hbox { box-shadow: 0 3px 10px rgba(16, 32, 48, .18); }
+body.holding .hpanel::before { display: none !important; }
+
+html.dark:has(body:not(.flying)) { background: #0a1424; }
+html.dark body:not(.flying) { --muted: #b6c4d3; --card: #14212f; --line: #2b3d50; }
+html.dark body:not(.flying) .footer-note, html.dark body:not(.flying) .footer-note a { color: #e2eaf2; }
+html.dark .sky { background: linear-gradient(#081120 0%, #0c1b31 34%, #122a46 62%, #21405c 82%, #304860 92%, #41495a 100%); }
+html.dark .sky .sun, html.dark .sky .clouds { visibility: hidden; }
+.sky .glow { left: 38%; right: -40%; bottom: -26vh; height: 54vh; background: radial-gradient(50% 50% at 50% 50%, rgba(222, 140, 88, .34), rgba(190, 120, 96, .14) 50%, transparent); }
+html.dark .sky .stars, html.dark .sky .lamp, html.dark .sky .glow, html.dark .sky .nav { visibility: visible; } html.dark .sky:not(.quiet) .beacon { visibility: visible; }
+html.dark .sky .chart { color: #86bdea; }
+html.dark .sky .land { color: #060d17; } html.dark .sky .land .back { color: #0e1c2c; }
+html.dark .sky .plane { color: #6f86a0; } .sky .nav .flash { animation: sky-blink 1.8s linear infinite; }
+.sky.quiet .nav .flash { visibility: hidden; }
+html.dark body:not(.flying) .flight-bar { background: rgba(10, 22, 40, .82); }
+/* the airport's beacon, white and green for a land airport: two beams back to back, one turn in 4.6 seconds. You see a flash each time one
+   points at you: 26 a minute (AIM chapter 2, section 1: 24 to 30). i: the flash. b: the beam, turning past. Only at night. */
+.sky .beacon { width: 0; height: 0; } .sky .beacon > * { position: absolute; opacity: 0; }
+.sky .beacon i { left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; }
+.sky .beacon b { left: 0; top: -9px; width: 130px; height: 18px; transform-origin: 0 50%; clip-path: polygon(0 47%, 100% 0, 100% 100%, 0 53%); }
+.sky .beacon i.w { background: radial-gradient(circle, #fff 0 7%, rgba(240, 246, 255, .55) 12%, rgba(225, 236, 255, .16) 38%, transparent 70%); } .sky .beacon b.w { background: linear-gradient(90deg, rgba(235, 243, 255, .5), transparent); }
+.sky .beacon i.g { background: radial-gradient(circle, #b9ffd6 0 7%, rgba(70, 226, 138, .6) 12%, rgba(60, 214, 128, .18) 38%, transparent 70%); } .sky .beacon b.g { background: linear-gradient(90deg, rgba(80, 232, 148, .5), transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  .sky .beacon i { animation: sky-flash 4.6s linear infinite; }
+  .sky .beacon b { opacity: .26; animation: sky-turn 2.3s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
+  .sky .beacon b.g { animation-direction: alternate-reverse; }
+  .sky .beacon i.g { animation-delay: -2.3s; }
+}
+@keyframes sky-flash { 0%, 20%, 32%, 100% { opacity: 0; } 25% { opacity: .9; } }
+@keyframes sky-turn { from { transform: scaleX(1); } to { transform: scaleX(-1); } }
+@keyframes sky-blink { 0%, 9%, 100% { opacity: 0; } 2%, 6% { opacity: 1; } }
+@media (max-width: 700px) {
+  .sky .chart { opacity: .09; -webkit-mask: linear-gradient(#000 70%, transparent 90%); mask: linear-gradient(#000 70%, transparent 90%); }
+  .sky .sun { right: -16vmax; top: -18vmax; }
+  .sky .beacon b { width: 70px; }
+  .sky .lamp { opacity: .32; }   /* (the page's small print scrolls over the tower here) */
+}
+@media (prefers-reduced-motion: reduce) { .sky .nav .flash { animation: none !important; } }
+@media print { .sky { display: none; } }

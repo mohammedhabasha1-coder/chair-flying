@@ -15,7 +15,7 @@
   var FONT = '"DejaVu Sans","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
 
   // Where things are (panel units), measured off the user's photo of the panel laid out flat. A unit's box is its front, ...S its screen
-  var G3X = [155, 275, 972, 701], G3XS = [234.5, 353, 813, 488], G5 = [1201, 176, 305, 320], G5S = [1224, 235, 254, 180],
+  var G3X = [155, 275, 972, 701], G3XS = [234.5, 353, 813, 488], G5 = [1201, 176, 305, 320], G5S = [1224, 235, 254, 180], KG5 = [1463, 471],
     GMC = [571.5, 67.5, 583, 188], GMCF = [583, 67.5, 560, 188], GNC = [1212, 523, 560, 148], GNCS = [1344, 540.3, 275, 50], GNX = [1213, 680, 560, 180], GNXS = [1260, 692, 421, 143],
     GTR = [1213, 867.5, 560, 121], GTRS = [1351.7, 888.5, 273, 50], CON = [786, 1219, 426, 981];
   // How far they stand out of the panel: the G3X, the G5, the autopilot's panel, the radios, and the keys on them
@@ -91,7 +91,7 @@
 
   /* ---------------- the lettering and everything flat ---------------- */
 
-  var g = null, K = 1, REL = { now: [] };            // REL: the raised keys and plates found while painting [x, y, w, h, how high]
+  var g = null, K = 1, REL = { now: [] };            // REL: the raised keys and plates found while painting [x, y, w, h, how high, corner, a push button?]
   function T(s, x, y, px, col, al, w) { g.font = (w || "bold") + " " + px + "px " + FONT; g.fillStyle = col || "#e9edf0"; g.textAlign = al || "center"; g.textBaseline = "middle"; g.fillText(s, x, y); }
   // Lettering by its capitals: their middle is at y, and it's exactly as wide as on the real panel (wide), whatever font the device has
   var SANS = 'Arial,"Helvetica Neue",Helvetica,Roboto,sans-serif', PALE = "#d9dddf", WHITE = "#eff1f1", CREAM = "#e8e2cf", INK = "#b6bcc0";
@@ -113,7 +113,7 @@
   function screw(x, y, r) { O(x, y + r * 0.2, r * 1.22, "rgba(0,0,0,.5)"); O(x, y, r, rad(x, y, r, ["#ffffff", "#dfe3e6", "#8d9499"])); O(x, y, r * 0.42, "#50565b"); for (var i = 0; i < 6; i++) { var a = i * Math.PI / 3 + x; L(x, y, x + r * 0.46 * Math.cos(a), y + r * 0.46 * Math.sin(a), "#1f2326", r * 0.2); } }
   // A key: low, hardly lighter than the front it's in, a thin light edge along its top. f, ink: the autopilot's keys have their own colors
   function key(x, y, w, h, s, px, wide, f, ink) {
-    REL.now.push([x, y, w, h, HK, 5]);
+    REL.now.push([x, y, w, h, HK, 5, true]);                                          // (true: a push button, it can be pressed)
     B(x - 1.9, y - 1.9, w + 3.8, h + 3.8, 6.6, "rgba(4,7,11,.55)"); B(x, y, w, h, 5, f || "#343c44"); L(x + 4, y + 1, x + w - 4, y + 1, "rgba(218,228,240,.27)", 1.4); L(x + w - 0.9, y + 4, x + w - 0.9, y + h - 4, "rgba(218,228,240,.12)", 1.2); L(x + 4, y + h - 0.8, x + w - 4, y + h - 0.8, "rgba(0,0,0,.34)", 1.4);
     if (s === "<>") arrow(x + w / 2 - 12.3, y + h / 2, x + w / 2 + 12.3, y + h / 2, 2.8, 8.4, 4); else if (s) gar(s, x + w / 2, y + h / 2, (px || 11.6) * 1.06, wide, ink || WHITE);
   }
@@ -243,7 +243,7 @@
     unit(G5, 14, "#272c33"); g.fillStyle = "rgba(214,223,231,.045)"; g.fillRect(1203, 435, 301, 59); L(1203, 435, 1504, 435, "rgba(0,0,0,.3)", 1.6); logo(1354.7, 200, 58); B(GLASS.g5[0], GLASS.g5[1], GLASS.g5[2], GLASS.g5[3], 3, "#07090b");
     B(1345, 437.4, 43, 6, 2, "#0a0c0e"); L(1346, 443.8, 1387, 443.8, "rgba(190,212,220,.5)", 1.7);
     O(1258, 472, 20, "#1f2429", "rgba(214,223,231,.3)", 1.8); O(1258, 472, 15.4, "#2b3137", "rgba(0,0,0,.5)", 1.8); g.beginPath(); g.arc(1258, 472, 6.4, -Math.PI / 2 + 0.62, Math.PI * 1.5 - 0.62); g.strokeStyle = "#eef0f0"; g.lineWidth = 2.3; g.stroke(); L(1258, 463.4, 1258, 471.4, "#eef0f0", 2.3);
-    hollow(1312, 470, 7.4, "#3c444a"); O(1312, 470, 4.6, "#23292e"); hollow(1366, 472, 6, "#101316"); under(1463, 471, 19.5); O(1463, 471, 19.6, null, "#8d8462", 4);
+    hollow(1312, 470, 7.4, "#3c444a"); O(1312, 470, 4.6, "#23292e"); hollow(1366, 472, 6, "#101316"); under(KG5[0], KG5[1], 19.5); O(KG5[0], KG5[1], 19.6, null, "#8d8462", 4);
 
     /* the autopilot's panel (GMC 507): a flange, and the front standing out of it */
     unit(GMC, 12, "#2b3138"); B(GMCF[0], GMCF[1], GMCF[2], GMCF[3], 2.5, "#293037"); B(GMCF[0], GMCF[1], GMCF[2], GMCF[3], 2.5, lin(0, GMC[1], 0, GMC[1] + GMC[3], ["rgba(255,255,255,.05)", "rgba(255,255,255,0)", "rgba(0,0,0,.12)"])); [584, 1142].forEach(function (x) { L(x, 69, x, 254, EDGE, 1.8); });
@@ -334,7 +334,8 @@
     word("BATTERY", 1052, 1516.5, 16.2, 71.8); word("CAUTION", 1051.6, 1536.4, 16.2, 70.6); word("GEN", 1129.4, 1516.5, 16.2, 33.2); word("FAIL", 1128.8, 1536.4, 16.2, 32.3);
     // the green switches: black frames, and their names
     [["12V", 27.7, "SOCKET", 65], ["FUEL", 40, "PUMP", 45.5], ["LDG", 31.8, "LIGHT", 46], ["NAV/AC", 58.6, "LIGHT", 46.4], ["COCKPIT", 69.5, "LIGHT", 46.4]].forEach(function (q, n) {
-      var x = 847.6 + n * 76, y = RY - 65.5; B(x - 33, y, 66, 131, 9, lin(0, y, 0, y + 131, ["#41454a", "#303338", "#2a2d31", "#26292d"])); B(x - 25, y + 9, 50, 113, 7, "#25282c"); B(x - 22, y + 18.5, 44, 97, 6, "#0c0e0f");
+      var x = 847.6 + n * 76, y = RY - 65.5; B(x - 33, y, 66, 131, 9, "#5b6167"); [["#474b51", [-26, 2, 26, 2, 29.4, 3.6, 21, 20, -21, 20, -29.4, 3.6]], ["#41464b", [31, 8, 31, 123, 29.4, 127.4, 21, 114, 21, 20, 29.4, 3.6]], ["#34383c", [26, 129, -26, 129, -29.4, 127.4, -21, 114, 21, 114, 29.4, 127.4]], ["#2b2e32", [-31, 123, -31, 8, -29.4, 3.6, -21, 20, -21, 114, -29.4, 127.4]]].forEach(function (f) { var q = f[1]; g.fillStyle = f[0]; g.strokeStyle = f[0]; g.lineWidth = 1.2; g.lineJoin = "round"; g.beginPath(); for (var i = 0; i < q.length; i += 2) g[i ? "lineTo" : "moveTo"](x + q[i], y + q[i + 1]); g.closePath(); g.fill(); g.stroke(); });      // (its four sloping sides, each in its own light)
+       B(x - 21.5, y + 19.5, 43, 95, 5, "#0a0c0d");
       under(x, 1731.6, 25.2, 7.6); word(q[0], x + 0.2, 1742.8, 16.2, q[1]); word(q[2], x, 1761.2, 16.2, q[3]);
     });
     // the breakers' names
@@ -426,7 +427,7 @@
   function hex(h) { return [parseInt(h.substr(1, 2), 16) / 255, parseInt(h.substr(3, 2), 16) / 255, parseInt(h.substr(5, 2), 16) / 255]; }
 
   // (from the user's photo of the console)
-  var ROCK = [["sock", 847], ["pump", 923], ["ldg", 999], ["nav", 1075], ["ckpt", 1151]], RY = 1652;
+  var ROCK = [["sock", 847], ["pump", 923], ["ldg", 999], ["nav", 1075], ["ckpt", 1151]], RY = 1652, ROCKD = -21.6;
   var BRK = AV.BREAKERS.map(function (b, n) { return { id: b[0], amp: b[1], x: 847 + (n % 5) * 76, y: 1802 + Math.floor(n / 5) * 106, r: 17 }; });
   var BIG = [{ id: "bat30", amp: "30", x: 847, y: 1487, r: 18 }, { id: "gen25", amp: "25", x: 925.5, y: 1487, r: 18 }];
   var TOG = [["bat", 847], ["gen", 925]], TGY = 1335, KEYP = [1095, 1369], LAMP = [["amber", 1051], ["red", 1131]], LMY = 1487.5, HEAT = [1071, 2117];
@@ -435,7 +436,13 @@
   function models(Bld, faceRel, consRel) {
     var M = {}, i;
     function mk(f) { var b = new Bld(); f(b); return b; }
-    function relief(b, list) { list.forEach(function (k) { var h = heightAt(k[0] + k[2] / 2, k[1] + k[3] / 2); prism(b, FACE_R, SIDE, rounded(k, k[5] || 6), h, h + k[4], Math.min(2.2, k[4] / 2)); }); }
+    function relief(b, list) {
+      b.keys = [];                                   // (its push buttons: which one, and where its corners are in the model, so that it can be drawn on its own while it's pressed)
+      list.forEach(function (k) {
+        var h = heightAt(k[0] + k[2] / 2, k[1] + k[3] / 2), at = b.d.length / 11, id = k[6] && keyAt(k); prism(b, FACE_R, SIDE, rounded(k, k[5] || 6), h, h + k[4], Math.min(2.2, k[4] / 2));
+        if (id) b.keys.push({ id: id, at: at, n: b.d.length / 11 - at, x: k[0] + k[2] / 2, y: k[1] + k[3] / 2 });
+      });
+    }
     function unit(b, u) { prism(b, FACE_R, SIDE, rounded(u[0], u[1]), 0, u[2], Math.min(4, u[1]), u[3], 9); }
     // a half-round guard standing up beside the ELT's switch: at x, from y0 to y1, h high, on the plate
     function guard(b, x, y0, y1, h) {
@@ -469,21 +476,30 @@
           else b.quad(A[i], A[j], [cx, cy, 0], [cx, cy, 0], [0, 0, 1], w, [uv(A[i]), uv(A[j]), uv([cx, cy]), uv([cx, cy])]);
         });
       }
-      ROCK.forEach(function (r) { prism(b, CON, cs, rounded([r[1] - 32.2, RY - 65.5, 64.4, 131], 9), 0, 11, 4, [r[1] - 19.5, RY - 43.5, 39, 92]); });
+      // (the green switches' frames: from a low outer edge they rise on all four sides to the opening, so that lines run from corner to corner)
+      ROCK.forEach(function (r) {
+        var x = r[1], L = [[[x - 32.2, RY - 65.5, 64.4, 131], 9, 0], [[x - 32.2, RY - 65.5, 64.4, 131], 9, 4.6], [[x - 31, RY - 64.3, 62, 128.6], 8, 5.8], [[x - 22, RY - 46, 44, 97], 5, 10.4], [[x - 20.6, RY - 44.6, 41.2, 94.2], 4, 10.8], [[x - 19.6, RY - 43.6, 39.2, 92.2], 3.4, 10], [[x - 19.6, RY - 43.6, 39.2, 92.2], 3.4, 0]].map(function (l) { return rounded(l[0], l[1]).map(function (q) { return [q[0], q[1], l[2]]; }); });
+        function uv(q) { return [(q[0] - CON[0]) / CON[2], (q[1] - CON[1]) / CON[3]]; }
+        for (var k = 0; k < 6; k++) for (var i = 0; i < L[0].length; i++) {
+          var j = (i + 1) % L[0].length, P = [L[k][i], L[k][j], L[k + 1][j], L[k + 1][i]], o = norm([P[1][1] - P[0][1], P[0][0] - P[1][0], 0]), dz = P[3][2] - P[0][2], dr = Math.hypot(P[3][0] - P[0][0], P[3][1] - P[0][1]), c = [0.8, 1.7, 1.12, 1.4, 0.7, 0.3][k] * (k > 3 ? 1 : 1 + 0.2 * o[0] - 0.16 * o[1]);
+          b.quad(P[0], P[1], P[2], P[3], k === 5 ? [-o[0], -o[1], 0] : k === 4 ? [0, 0, 1] : norm([o[0] * dz, o[1] * dz, Math.max(dr, 0.01)]), [c, c, c], P.map(uv));
+        }
+      });
     });
     // knobs: a dark foot whose edge catches the light, then the outer knob (r across, h high): finely grooved, and smooth from s of the way up,
     // where it draws in toward the inner one (r2, h2), that's grooved too and has a round end. Without r2 it's a single one
     var KD = hex("#262b30"), KT = hex("#1c2024"), KE = hex("#5c656c"), KF = hex("#969ea4"), KB = hex("#3b4248"), KC = hex("#4a5259"), K1 = hex("#434a50"), K2 = hex("#4a5157"), K3 = hex("#50575d");
     function dome(r, h) { return [[r * 0.985, h - 5], [r * 0.95, h - 2.4], [r * 0.82, h - 0.7], [r * 0.52, h + 0.3], [0.001, h + 0.6]]; }
-    function knob(r, h, r2, h2, s, collar) {
+    // ("i": only the inner knob of the two, "o": only the outer: they turn on their own)
+    function knob(r, h, r2, h2, s, collar, which) {
       return mk(function (b) {
         var foot = [[r + 2.7, 0], [r + 2.4, 1.8], [r + 0.7, 3.6], [r, 5]];
         if (!r2) { rev(b, foot.concat(dome(r, h)), 72, [KT, KF, KT, KD, K1, K1, K2, K3], [3], true); return; }
-        rev(b, foot.concat([[r * 0.985, h * s], [r * 0.975, h * s + 1.5], [r * 0.93, h - 5], [r * 0.87, h - 1.5], [r2 + 1, h], [r2 - 1, h]]), 84, [KT, KF, KT, KD, KT, hex(collar), KC, KT, KT], [3], true);
-        rev(b, [[r2, h - 1]].concat(dome(r2, h2)), 48, [KD, K1, K1, K2, K3], [0], true);
+        if (which !== "i") rev(b, foot.concat([[r * 0.985, h * s], [r * 0.975, h * s + 1.5], [r * 0.93, h - 5], [r * 0.87, h - 1.5], [r2 + 1, h], [r2 - 1, h]]), 84, [KT, KF, KT, KD, KT, hex(collar), KC, KT, KT], [3], true);
+        if (which !== "o") rev(b, [[r2, h - 7]].concat(dome(r2, h2)), 48, [KD, K1, K1, K2, K3], [0], true);
       });
     }
-    M.kG3X = knob(24, 53, 17.5, 96, 0.74, "#6a737a"); M.kG5 = knob(16.6, 60); M.kTune = knob(27, 41, 17.6, 95, 0.56, "#3b4248"); M.kSmall = knob(15.5, 50);
+    ["o", "i"].forEach(function (w) { M["kG3X" + w] = knob(24, 53, 17.5, 96, 0.74, "#6a737a", w); M["kTune" + w] = knob(27, 41, 17.6, 95, 0.56, "#3b4248", w); }); M.kG5 = knob(16.6, 60); M.kSmall = knob(15.5, 50);
     // (the autopilot's panel: a round-ended knob with twelve soft waves round it)
     M.kGMC = mk(function (b) {
       var N = 72, P = [[1, 0, 1], [1, 4, 1], [0.985, 50, 1], [0.95, 56, 1], [0.84, 59, 0.75], [0.52, 60.4, 0.2], [0, 60.8, 0]], C = [KT, KD, KD, KB, K1, K1];
@@ -494,15 +510,15 @@
     // the lit rings round the knobs of the autopilot's panel and the G5
     function hoop(r0, r1, col) { return mk(function (b) { for (var k = 0; k < 48; k++) { var a = k / 48 * 6.28319, d = (k + 1) / 48 * 6.28319; b.quad([r0 * Math.cos(a), r0 * Math.sin(a), 0], [r1 * Math.cos(a), r1 * Math.sin(a), 0], [r1 * Math.cos(d), r1 * Math.sin(d), 0], [r0 * Math.cos(d), r0 * Math.sin(d), 0], [0, 0, 1], hex(col)); } }); }
     M.hoopA = hoop(26.4, 31, "#fdf6bd"); M.hoop5 = hoop(17.4, 21.4, "#f5df82");
-    // the pitch wheel of the autopilot's panel: the part of it that stands out of its slot, finely ribbed, smooth along both its edges
+    // the pitch wheel of the autopilot's panel: the part of it that stands out of its slot, finely ribbed, smooth along both its edges (its axis, 65.5 behind the panel, is the middle)
     M.wheel = mk(function (b) {
       var R = 81.5, D = 65.5, N = 66, A = Math.asin(48.5 / R), i, X = [-13.5, -11.6, 11.6, 13.5], CR = hex("#8f8a72"), DK = hex("#20262c");
-      function P(x, a, d) { return [x, (R - d) * Math.sin(a), (R - d) * Math.cos(a) - D]; }
+      function P(x, a, d) { return [x, (R - d) * Math.sin(a), (R - d) * Math.cos(a)]; }
       for (i = 0; i < N; i++) {
         var a = -A + 2 * A * i / N, c = -A + 2 * A * (i + 1) / N, m = (a + c) / 2, n = [0, Math.sin(m), Math.cos(m)], rib = hex(i % 3 ? "#2a3138" : "#14181c");
         b.quad(P(X[1], a, 1), P(X[2], a, 1), P(X[2], c, 1), P(X[1], c, 1), n, rib);
         [[0, 1, CR], [2, 3, DK]].forEach(function (q) { b.quad(P(X[q[0]], a, 0), P(X[q[1]], a, 0), P(X[q[1]], c, 0), P(X[q[0]], c, 0), n, q[2]); });      // (its left edge catches the light)
-        [-1, 1].forEach(function (s) { var x = 13.5 * s, p = P(x, a, 0), q = P(x, c, 0); b.quad([x, p[1], -3], p, q, [x, q[1], -3], [s, 0, 0], KT); });
+        [-1, 1].forEach(function (s) { var x = 13.5 * s, p = P(x, a, 0), q = P(x, c, 0); b.quad([x, p[1], D - 3], p, q, [x, q[1], D - 3], [s, 0, 0], KT); });
       }
     });
     // the master toggles: a round steel nut, knurled round its edge, the switch's own collar in it with a dark hole, and the lever with a ball at its end
@@ -540,22 +556,39 @@
       function N(i, j) { var a = i / n * 6.28319, c = j / m * 6.28319; return norm([Math.cos(c) * Math.sin(a), -Math.cos(c) * Math.cos(a), Math.sin(c)]); }
       for (var i = 0; i < n; i++) for (var j = 0; j < m; j++) [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]].forEach(function (q) { b.v(P(i + q[0], j + q[1]), N(i + q[0], j + q[1]), CH(N(i + q[0], j + q[1]))); });
     });
-    // a rocker of clear green plastic, dark (off) and lit: each half rises to a bevel at its end; I at the top, O at the foot
-    [["rockOff", ["#3b7a56", "#144a2c", "#0b3019", "#15462b"], "#4a8464", "#071a0f"], ["rockOn", ["#a6ffd3", "#37e091", "#23c97c", "#6df2b2"], "#b8ffdb", "#1a9a5e"]].forEach(function (r) {
+    // A rocker of clear green plastic, dark (off) and lit, from the user's photo and the preflight video: two halves with a soft edge at their ends, where it
+    // drops into its frame. The half that's pushed in lies level with the frame, straight down to its rounded end; the other one stands out, and you see its end.
+    // It turns round a line ROCKD below the console: along it [u, w]. The edges at u = +-32.5, the middle a little lower. I on the upper half, O on the lower
+    [["rockOff", { foot: "#245a3d", end: "#4b8c69", edge: "#a3cdb5", top: "#1f6440", mid: "#0b2a1a", low: "#1a4d33", sign: "#7fa792", side: "#113f26", foot2: "#0c2f1d", end2: "#164229", edge2: "#2f6547" }],
+      ["rockOn", { foot: "#55e8a4", end: "#a9ffd6", edge: "#eafff5", top: "#4aeaa2", mid: "#74fbbd", low: "#38da94", sign: "#e2fff0", side: "#1fa86a", foot2: "#27b878", end2: "#30cc88", edge2: "#74efb8" }]].forEach(function (r) {
       M[r[0]] = mk(function (b) {
-        var Q = [[-44, 0], [-43, 8], [-26, 17], [0, 12.5], [26, 17], [43, 8], [44, 0]], c = r[1].map(hex), e = hex(r[2]), sd = hex(r[3]), C = [c[0], c[0], c[1], c[2], c[3], c[3]], w = 18;
-        function z(y) { for (var i = 1; i < Q.length; i++) if (y <= Q[i][0]) { var f = (y - Q[i - 1][0]) / (Q[i][0] - Q[i - 1][0]); return Q[i - 1][1] + f * (Q[i][1] - Q[i - 1][1]); } return 0; }
-        for (var i = 0; i < 6; i++) {
-          var p = Q[i], q = Q[i + 1], n = norm([0, -(q[1] - p[1]), q[0] - p[0]]);
-          b.quad([-w + 1.5, p[0], p[1]], [w - 1.5, p[0], p[1]], [w - 1.5, q[0], q[1]], [-w + 1.5, q[0], q[1]], n, C[i]);
-          [-1, 1].forEach(function (s) {
-            b.quad([s * (w - 1.5), p[0], p[1]], [s * (w - 1.5), q[0], q[1]], [s * w, q[0], q[1] - 1.8], [s * w, p[0], p[1] - 1.8], norm([s, n[1], n[2]]), C[i]);
-            b.quad([s * w, p[0], -16], [s * w, q[0], -16], [s * w, q[0], q[1] - 1.8], [s * w, p[0], p[1] - 1.8], [s, 0, 0], sd);
-          });
+        var H = {}, on = r[0] === "rockOn", S = [], i, k, W = 18.1; Object.keys(r[1]).forEach(function (n) { H[n] = hex(r[1][n]); });
+        function mix(a, c, t) { t = Math.max(0, Math.min(1, t)); return [0, 1, 2].map(function (n) { return a[n] + (c[n] - a[n]) * t; }); }
+        function face(u) { return 38 + 4 * Math.abs(u) / 32.5; }
+        // the line along it: [u, w, the way it faces, its color], from the upper end to the lower one
+        function add(u, w, a, c) { S.push([u, w, [Math.sin(a), Math.cos(a)], c]); }
+        var s0 = Math.atan2(4, 32.5), e0 = Math.atan2(24, 17.5);                       // (how steep a half and an end are)
+        [-1, 1].forEach(function (s) {
+          var half = s < 0 ? H.top : H.low, d = s > 0 ? "2" : "", foot = H["foot" + d], end = H["end" + d], edge = H["edge" + d], L = [], n;      // (the light comes from above: the lower end stays dark)
+          for (n = 0; n <= 4; n++) { var t = n / 4; L.push([s * (50 - 16.2 * t), 18 + 22.2 * t, s * e0, mix(foot, end, t * t)]); }
+          for (n = 1; n <= 5; n++) { var q = n / 6, a = e0 * (1 - q) - s0 * q; L.push([s * (31 + 2.8 * Math.sin(a) - 0.2), 39.35 + 2.5 * Math.cos(a), s * a, mix(edge, n < 3 ? end : half, Math.abs(n - 2.6) / 3)]); }      // (its soft edge catches the light)
+          for (n = 0; n <= 6; n++) { t = n / 6; L.push([s * 29.5 * (1 - t), face(29.5 * (1 - t)), -s * s0 * (1 - Math.pow(t, 6)), mix(half, H.mid, Math.pow(t, 0.75))]); }
+          if (s > 0) L.reverse(); L.forEach(function (l, m) { if (s > 0 && !m) return; add(l[0], l[1], l[2], l[3]); });
+        });
+        // across: flat, then rounded down to its sides, where the light shines through a little more
+        var X = [[-W, 2.6, -1], [-W + 0.6, 1.1, -0.75], [-W + 2.2, 0.1, -0.3], [-W + 5, 0, 0], [W - 5, 0, 0], [W - 2.2, 0.1, 0.3], [W - 0.6, 1.1, 0.75], [W, 2.6, 1]];
+        function P(l, x) { return [x[0], l[0] - l[2][0] * x[1], l[1] - l[2][1] * x[1]]; }
+        function N(l, x) { var c = Math.sqrt(1 - x[2] * x[2]); return norm([x[2], l[2][0] * c, l[2][1] * c]); }
+        function C(l, x) { return mix(l[3], on ? H.end : H.top, (on ? 0.25 : 0.5) * Math.abs(x[2])); }
+        function v(l, x) { b.v(P(l, x), N(l, x), C(l, x)); }
+        for (i = 0; i < S.length - 1; i++) {
+          for (k = 0; k < X.length - 1; k++) { var a = S[i], c = S[i + 1], x = X[k], y = X[k + 1]; v(a, x); v(a, y); v(c, y); v(a, x); v(c, y); v(c, x); }
+          [X[0], X[7]].forEach(function (x) { var p0 = P(S[i], x), p1 = P(S[i + 1], x); b.quad(p0, p1, [x[0], p1[1], 12], [x[0], p0[1], 12], [x[2], 0, 0], H.side); });
         }
-        [-1, 1].forEach(function (s) { b.quad([-w, s * 44, -16], [w, s * 44, -16], [w, s * 44, 0], [-w, s * 44, 0], [0, s, 0], sd); });
-        b.quad([-0.8, -21, z(-21) + 0.5], [0.8, -21, z(-21) + 0.5], [0.8, -8, z(-8) + 0.5], [-0.8, -8, z(-8) + 0.5], [0, 0, 1], e);
-        for (var k = 0; k < 24; k++) { var a = k / 24 * 6.2832, a2 = (k + 1) / 24 * 6.2832, P = function (t, R) { var y = 30 + R * Math.sin(t); return [R * Math.cos(t), y, z(y) + 0.6]; }; b.quad(P(a, 6.3), P(a2, 6.3), P(a2, 7.5), P(a, 7.5), [0, 0, 1], e); }
+        // its signs, molded in
+        function up(x, u) { return [x, u, face(u) + 1]; }
+        b.quad(up(-0.75, -23.5), up(0.75, -23.5), up(0.75, -11), up(-0.75, -11), [0, 0, 1], H.sign);
+        for (k = 0; k < 28; k++) { var t0 = k / 28 * 6.2832, t1 = (k + 1) / 28 * 6.2832, O = function (t, R) { return up(R * Math.cos(t), 19.5 + R * Math.sin(t)); }; b.quad(O(t0, 6.3), O(t1, 6.3), O(t1, 7.5), O(t0, 7.5), [0, 0, 1], H.sign); }
       });
     });
     // breakers: a black six-sided nut, the threaded sleeve in it with a slot, the button (its rating on top), and the white band that shows when it's out
@@ -623,7 +656,9 @@
   function paintScreen(s, A, px) {
     var c = s.c || (s.c = document.createElement("canvas")), w = px, h = Math.round(px * s.r[3] / s.r[2]), l = [];
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; s.g = c.getContext("2d"); }
-    s.g.setTransform(w / s.w, 0, 0, h / s.h, 0, 0); s.fn(s.g, A, l);
+    s.g.setTransform(w / s.w, 0, 0, h / s.h, 0, 0);
+    // (a mistake in one screen's drawing stays in that screen: the others, and the keys, keep working)
+    try { s.fn(s.g, A, l); s.err = ""; } catch (e) { if (s.err !== e.message) console.error("The " + s.id + " screen couldn't be drawn:", e); s.err = e.message; c.width = w; if (!l.length) return c; }
     var kx = s.r[2] / s.w, ky = s.r[3] / s.h;
     s.hits = l.map(function (q) { return { id: q[0], x: s.r[0] + q[1] * kx, y: s.r[1] + q[2] * ky, w: q[3] * kx, h: q[4] * ky, up: up(s), look: /^ref-/.test(q[0]) }; });
     return c;
@@ -641,27 +676,57 @@
   function ease(A, dt) {
     var m = A.mv, w = { key: KEYAT[A.key], ab: ABAT[A.airbrake], bat: A.bat ? 1 : 0, gen: A.gen ? 1 : 0, heat: A.heat ? 1 : 0, bat30: A.bat30 ? 0 : 1, gen25: A.gen25 ? 0 : 1, valve: A.valve ? 1 : 0, brake: A.brake ? 1 : A.hand || 0, flaps: A.flaps || 0, choke: A.choke || 0, tk: A.tk || 0 }, busy = false;
     Object.keys(A.rock).forEach(function (r) { w["r-" + r] = A.rock[r] ? 1 : 0; }); Object.keys(A.brk).forEach(function (b) { w["b-" + b] = A.brk[b] ? 0 : 1; });
-    if (!m) { A.mv = w; return false; }
+    if (!m) { A.mv = w; push(A, dt); return false; }
     for (var q in w) { var d = w[q] - m[q]; if (Math.abs(d) < 0.01 || !dt) m[q] = w[q]; else { m[q] += d * (1 - Math.exp(-dt / (SLOW[q] || 0.055))); busy = true; } }
-    return busy;
+    return push(A, dt) || busy;
   }
+  // The push buttons: A.push[id] = { on: a finger is on it, p: how far in it is (1 = all the way; a little under 0 as it springs back out) }. It stays
+  // in for a moment, however short the tap
+  function push(A, dt) {
+    var K = A.push, id, k, n, i, any = false;
+    for (id in K) {
+      k = K[id]; k.t = (k.t || 0) + dt; n = Math.max(1, Math.ceil(dt / 0.004));
+      for (i = 0; i < n; i++) { k.v = (k.v || 0) + ((k.on || k.t < 0.1 ? 1 : 0) - k.p) * 2400 * dt / n - (k.v || 0) * 42 * dt / n; k.p = Math.min(1.1, k.p + k.v * dt / n); }
+      if (!k.on && k.t > 0.1 && Math.abs(k.p) < 0.01 && Math.abs(k.v) < 0.4) delete K[id]; else any = true;
+    }
+    return any;
+  }
+  var DEEP = 4.6, TIGHT = 0.06;                       // how far a button goes in (of the HK it stands out), and how much smaller it looks then
+  function pushed(A, id) { var k = A.push && A.push[id]; return k ? k.p : 0; }
+  // Where a pressed button is: its middle x, y, how far in it is
+  function pushMat(x, y, p) { var s = 1 - TIGHT * Math.max(0, p); return [s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1, 0, x * (1 - s), y * (1 - s), -DEEP * p, 1]; }
+  // A push button's tap area and name, from where it's painted
+  var PUSH = null;
+  function keyAt(k) {
+    PUSH = PUSH || hits().filter(function (h) { return !h.f && !h.look; });
+    var q = PUSH.filter(function (h) { return Math.abs(h.x - k[0]) < 1 && Math.abs(h.y - k[1]) < 1 && Math.abs(h.w - k[2]) < 1.5 && Math.abs(h.h - k[3]) < 1.5; })[0]; return q ? q.id : "";
+  }
+  function isKey(id) { return /^(gnc-(mon|cn|obs|tf|func|clr|ent|swap)|gtr-(menu|k1|k2|swap|mon)|g3x-(nrst|dto|menu|back)|gx-home|g5-pwr|ap-\w+)$/.test(id); }
+  // The knobs with two rings: [how wide the inner one is, how high above the panel the outer one's top is and the inner one's]
+  var KNOB2 = { "g3x-kl": [17.5, H3 + 53, H3 + 96], "g3x-kr": [17.5, H3 + 53, H3 + 96], "gnx-knob": [17.6, HR + 41, HR + 95], "gnc-tune": [17.6, HR + 41, HR + 95], "gtr-tune": [17.6, HR + 41, HR + 95] };
+  // How wide each knob is, and from where to where it stands out from the panel (of two rings: the outer one). From the side you see all of that, so all of it answers
+  var BODY = { "g3x-kl": [26, H3, H3 + 53], "g3x-kr": [26, H3, H3 + 53], "baro-knob": [18.6, H5, H5 + 60], "hdg-knob": [25.5, HA, HA + 60], "alt-knob": [25.5, HA, HA + 60] };
+  ["gnx-knob", "gnc-tune", "gtr-tune"].forEach(function (k) { BODY[k] = [29, HR, HR + 41]; }); ["gnc-pwr", "gnc-nvol", "gtr-pwr"].forEach(function (k) { BODY[k] = [17.5, HR, HR + 50]; });
   var SLOW = { valve: 0.24, brake: 0.12, flaps: 0.16, choke: 0.1 };
   // [mesh, its matrix on the panel, on the console?, how to draw it: lit from inside (glow), shiny (gloss)]
   function parts(A, radios) {
     var m = A.mv || (ease(A, 0), A.mv), o = [], dg = A.gmcOn = A.up.gmc > 2;
     function face(k, x, y, h, rz, rx, s, op) { o.push({ m: k, p: place(x, y, h, rz, rx, s), f: 0, o: op || KN }); }
     function cons(k, x, y, h, rz, rx, s, op) { o.push({ m: k, p: place(x, y, h, rz, rx, s), f: 1, o: op || KN }); }
-    face("kG3X", 241.6, 923, H3 - 0.5, A.bug * 4); face("kG3X", 1040, 920, H3 - 0.5, A.baro * 7); face("kG5", 1447, 466, H5 - 0.5, A.baro * 7); if (A.up.g5 >= 1) face("hoop5", 1447, 466, H5 + 0.4, 0, 0, 1, GLOW);
-    face("kGMC", 654.6, 137.8, HA - 0.5, A.bug * 4); face("kGMC", 1072.4, 136, HA - 0.5, A.altSel * 0.12); face("wheel", 944, 165, HA); if (dg) { face("hoopA", 654.6, 137.8, HA + 0.4, 0, 0, 1, GLOW); face("hoopA", 1072.4, 136, HA + 0.4, 0, 0, 1, GLOW); }
-    face("kTune", 1745, 821.7, HR - 0.5);
-    if (radios) { face("kSmall", 1255.7, 554.3, HR - 0.5); face("kSmall", 1254.7, 635, HR - 0.5); face("kTune", 1739.7, 630.3, HR - 0.5, A.com2.sby * 0.2); face("kSmall", 1243, 938.7, HR - 0.5); face("kTune", 1737, 951.7, HR - 0.5, A.com1.sby * 0.2); }
+    // A knob with two rings: how far each has been turned is in A.kt (degrees: [outer, inner]). Pushed, the inner one goes in (a single one: all of it)
+    function two(k, id, x, y, h) { var t = A.kt && A.kt[id] || [0, 0]; face(k + "o", x, y, h, t[0]); face(k + "i", x, y, h - DEEP * pushed(A, id), t[1]); }
+    two("kG3X", "g3x-kl", 241.6, 923, H3 - 0.5); two("kG3X", "g3x-kr", 1040, 920, H3 - 0.5); face("kG5", KG5[0], KG5[1], H5 - 0.5 - DEEP * pushed(A, "baro-knob"), A.baro * 7 + (A.kt && A.kt["baro-knob"] || [0])[0]); if (A.up.g5 >= 1) face("hoop5", KG5[0], KG5[1], H5 + 0.4, 0, 0, 1, GLOW);
+    face("kGMC", 654.6, 137.8, HA - 0.5 - DEEP * pushed(A, "hdg-knob"), A.bug * 4); face("kGMC", 1072.4, 136, HA - 0.5 - DEEP * pushed(A, "alt-knob"), A.altSel * 0.12); face("wheel", 944, 165, HA - 65.5, 0, (A.wheel || 0) % 3 * 1.105); if (dg) { face("hoopA", 654.6, 137.8, HA + 0.4, 0, 0, 1, GLOW); face("hoopA", 1072.4, 136, HA + 0.4, 0, 0, 1, GLOW); }
+    two("kTune", "gnx-knob", 1745, 821.7, HR - 0.5);
+    function vol(id, x, y, q, off) { face("kSmall", x, y, HR - 0.5 - DEEP * pushed(A, id), off ? -160 : q.lv * 2.7 - 135); }      // (a click below 0: off)
+    if (radios) { vol("gnc-pwr", 1255.7, 554.3, A.com2, !A.com2.vol); vol("gnc-nvol", 1254.7, 635, A.nav2); two("kTune", "gnc-tune", 1739.7, 630.3, HR - 0.5); vol("gtr-pwr", 1243, 938.7, A.com1, !A.com1.vol); two("kTune", "gtr-tune", 1737, 951.7, HR - 0.5); }
     face("brakeKnob", ABK[0], ABK[1], 6, m.ab, 0, 1);
     if (A.power && A.brk.TRIM) { var t = Math.round(9 + A.trim * (A.trim < 0 ? 9 : 10)), ty = LEDS.y + LEDS.d * (t + 0.5) + 0.5; face(t === 9 ? "led_yellow" : "led_green", TRIMX + 1.2, ty, 6, 0, 0, 1, GLOW); o.push({ m: "halo", p: place(TRIMX + 1.2, ty, 8, 0, 0, 24), f: 0, o: { halo: t === 9 ? [0.9, 0.95, 0.1, 0.34] : [0.2, 1, 0.25, 0.34] } }); }      // (the tenth of the twenty is neutral)
-    if (dg) Object.keys(AP).forEach(function (k) { var on = (" " + A.ap + " ").indexOf(" " + k + " ") >= 0; if (on || k === "LVL") face(on ? "apOn" : "apBlue", AP[k][0], AP[k][1], HA + HK + 0.4, 0, 0, 1, GLOW); });
+    if (dg) Object.keys(AP).forEach(function (k) { var on = (" " + A.ap + " ").indexOf(" " + k + " ") >= 0; var d = pushed(A, "ap-" + k); if (on || k === "LVL") face(on ? "apOn" : "apBlue", AP[k][0], AP[k][1], HA + HK + 0.9 - DEEP * d, 0, 0, 1 - TIGHT * Math.max(0, d), GLOW); });
     TOG.forEach(function (q) { cons("nut", q[1], TGY, 0, 0, 0, 1, SHINE); cons("bat", q[1], TGY + 2, 6, 0, (m[q[0]] * 2 - 1) * 26, 1, SHINE); });
     cons("barrel", KEYP[0], KEYP[1], 0, 0, 0, 1, SHINE); cons("key", KEYP[0], KEYP[1], 0, m.key, 0, 1); cons("keyRing", KEYP[0], KEYP[1], 0, 0, 0, 1, SHINE);
-    ROCK.forEach(function (r) { var on = A.rock[r[0]] && A.power; cons(on ? "rockOn" : "rockOff", r[1], RY + 2.5, 2, 0, (m["r-" + r[0]] * 2 - 1) * 7, 1, on ? GLOW : SHINE); if (on) o.push({ m: "halo", p: place(r[1], RY + 2.5, 18, 0, 0, 100), f: 1, o: { halo: [0.16, 0.88, 0.48, 0.5] } }); });
-    BRK.forEach(function (b, n) { var h = m["b-" + b.id] * 0.62 * b.r; cons("collar", b.x, b.y, 0, 0, 0, b.r); cons("button", b.x, b.y, h, 0, 0, b.r); cons("cap" + n, b.x, b.y, h, 0, 0, 1, LABEL); });
+    ROCK.forEach(function (r) { var on = A.rock[r[0]] && A.power; cons(on ? "rockOn" : "rockOff", r[1], RY + 2.5, ROCKD, 0, (m["r-" + r[0]] * 2 - 1) * 14, 1, on ? GLOW : SHINE); if (on) o.push({ m: "halo", p: place(r[1], RY + 2.5, 31, 0, 0, 100), f: 1, o: { halo: [0.16, 0.88, 0.48, 0.42] } }); });
+    BRK.forEach(function (b, n) { var h = m["b-" + b.id] * 0.62 * b.r; cons("collar", b.x, b.y, 0, 0, 0, b.r); cons("button", b.x, b.y, h, 0, 0, b.r); cons("cap" + n, b.x, b.y, h + 0.5, 0, 0, 1, LABEL); });      // (its number a hair higher, or the button cuts into it)
     BIG.forEach(function (b, n) { var h = m[b.id] * 11; cons("collarHex", b.x, b.y, 0, 30, 0, 1, SHINE); cons("buttonBig", b.x, b.y, h, 0, 0, 1); cons("cap" + (n + BRK.length), b.x, b.y, h, 0, 0, 1, LABEL); });
     LAMP.forEach(function (l, n) { var on = n ? A.genFail : A.power && A.volts > 1 && A.volts < 11.8; cons("lamp", l[1], LMY, 0, 0, 0, 1); cons(l[0] + (on ? "On" : "Off"), l[1], LMY, 0, 0, 0, 1, on ? GLOW : SHINE); if (on) o.push({ m: "halo", p: place(l[1], LMY, 16, 0, 0, 58), f: 1, o: { halo: n ? [1, 0.15, 0.1, 0.8] : [1, 0.6, 0.1, 0.7] } }); });
     cons("heatFoot", HEAT[0], HEAT[1], 0); cons("rod", HEAT[0], HEAT[1], 41 + m.heat * 150, 0, 0, 1, SHINE); cons("heat", HEAT[0], HEAT[1], 41 + m.heat * 150);
@@ -676,11 +741,11 @@
     // The last one's light is a ring round it, outside its lettering: middle, radius, how high (and what it moves with, how far)
     function ring(x, y, r, up, on, by) { o[o.length - 1].ring = { x: x, y: y, r: r, up: up, on: on, by: by }; }
     function K(id, x, y, r, v, up) { H(0, id, x - r, y - r, 2 * r, 2 * r, v, up); }      // (a knob: about halfway up it)
-    K("hdg-knob", 241.6, 923, 30, "g3x", H3 + 48); K("baro-knob", 1040, 920, 30, "g3x", H3 + 48); H(0, "g3x-back", 918, 907.5, 39, 26.5, "g3x", H3 + HK); K("baro-knob", 1447, 466, 24, "g5", H5 + 30);
-    K("hdg-knob", 654.6, 137.8, 32, "gmc", HA + 30); K("alt-knob", 1072.4, 136, 32, "gmc", HA + 30);
+    K("g3x-kl", 241.6, 923, 30, "g3x", H3 + 48); K("g3x-kr", 1040, 920, 30, "g3x", H3 + 48); [["nrst", 328, 910, 38, 26], ["dto", 420.6, 909, 38, 27], ["menu", 827, 907.5, 38, 26.5], ["back", 918, 907.5, 39, 26.5]].forEach(function (k) { H(0, "g3x-" + k[0], k[1], k[2], k[3], k[4], "g3x", H3 + HK); }); K("baro-knob", KG5[0], KG5[1], 24, "g5", H5 + 30); K("g5-pwr", 1258, 472, 20, "g5", H5 + 4);
+    K("hdg-knob", 654.6, 137.8, 32, "gmc", HA + 30); ring(654.6, 137.8, 36.5, HA + 4); K("alt-knob", 1072.4, 136, 32, "gmc", HA + 30); ring(1072.4, 136, 36.5, HA + 4); H(0, "gmc-wheel", 928, 116, 32, 98, "gmc", HA + 14);
     Object.keys(AP).forEach(function (k) { H(0, "ap-" + k, AP[k][0] - 24.5, AP[k][1] - 17.25, 49, 34.5, "gmc", HA + HK); });
-    K("gnc-pwr", 1255.7, 554.3, 20, "gnc", HR + 25); H(0, "gnc-mon", 1285.7, 568.7, 33.3, 24, "gnc", HR + HK); H(0, "gnc-cn", 1312.3, 631.4, 35, 25.7, "gnc", HR + HK); H(0, "gnc-swap", 1670, 567, 35.7, 25.7, "gnc", HR + HK); K("gnc-tune", 1739.7, 630.3, 31, "gnc", HR + 45); ring(1739.7, 630.3, 37, HR + 6);
-    H(0, "gx-home", 1711, 739, 34, 40, "gnx", HR + HK); K("gtr-pwr", 1243, 938.7, 20, "gtr", HR + 25); H(0, "gtr-swap", 1680, 885.3, 35.7, 25, "gtr", HR + HK); H(0, "gtr-mon", 1737, 886, 36, 25, "gtr", HR + HK); K("gtr-tune", 1737, 951.7, 31, "gtr", HR + 45); ring(1737, 951.7, 37, HR + 6);
+    K("gnc-pwr", 1255.7, 554.3, 20, "gnc", HR + 25); K("gnc-nvol", 1254.7, 635, 20, "gnc", HR + 25); H(0, "gnc-mon", 1285.7, 568.7, 33.3, 24, "gnc", HR + HK); [["cn", 1329.8], ["obs", 1392.3], ["tf", 1455.5], ["func", 1535.5], ["clr", 1598.2], ["ent", 1661.5]].forEach(function (k) { H(0, "gnc-" + k[0], k[1] - 17.5, 631.4, 35, 25.7, "gnc", HR + HK); }); H(0, "gnc-swap", 1670, 567, 35.7, 25.7, "gnc", HR + HK); K("gnc-tune", 1739.7, 630.3, 31, "gnc", HR + 45); ring(1739.7, 630.3, 37, HR + 6);
+    H(0, "gx-home", 1711, 739, 34, 40, "gnx", HR + HK); K("gnx-knob", 1745, 821.7, 31, "gnx", HR + 45); ring(1745, 821.7, 37, HR + 6); K("gtr-pwr", 1243, 938.7, 20, "gtr", HR + 25); H(0, "gtr-swap", 1680, 885.3, 35.7, 25, "gtr", HR + HK); H(0, "gtr-mon", 1737, 886, 36, 25, "gtr", HR + HK); H(0, "gtr-menu", 1226.7, 883.7, 35.7, 25, "gtr", HR + HK); H(0, "gtr-k1", 1286.7, 883, 35.7, 25, "gtr", HR + HK); H(0, "gtr-k2", 1286.7, 927, 35.7, 24, "gtr", HR + HK); K("gtr-tune", 1737, 951.7, 31, "gtr", HR + 45); ring(1737, 951.7, 37, HR + 6);
     H(0, "airbrake", ABR[0], ABR[1], ABR[2], ABR[3], "abrk", 14); ring(ABR[0] + ABR[2] / 2, ABR[1] + ABR[3] / 2, 106, 8);
     TOG.forEach(function (q, n) { H(1, q[0], q[1] - 36, TGY - 46, 72, 88, "master", 26); H(1, ["b30", "b25"][n], BIG[n].x - 27, BIG[n].y - 30, 54, 60, "master", 14); }); H(1, "key", KEYP[0] - 56, KEYP[1] - 56, 112, 112, "master", 40); ring(1094, 1370, 85, 6);
     ROCK.forEach(function (r) { H(1, "r-" + r[0], r[1] - 32, RY - 65.5, 64, 131, "switches", 12); }); BRK.forEach(function (b) { H(1, "brk-" + b.id, b.x - 28, b.y - 27, 56, 58, "breakers", 24); }); H(1, "heat", HEAT[0] - 42, HEAT[1] - 42, 84, 84, "switches", 60); ring(HEAT[0], HEAT[1], 46, 60, "heat", 150);
@@ -692,7 +757,7 @@
   window.ChairFlyingPanel = {
     code: panel,                                  // (for scene.js's helper)
     FACE: FACE, CONS: CONS, S: S, point: point, matrix: matrix, outline: outline, arch: arch, ends: ends, edge: edge, foot: foot, low: low, tab: tab, END_Y: END_Y, paintFace: function (tail, radios, big) { var c = paintFace(tail, radios, big); return { c: c, rel: REL }; },
-    paintCons: function (big) { return { c: paintCons(big) }; }, models: models, brkCanvas: brkCanvas, SCREENS: SCREENS, paintScreen: paintScreen, parts: parts, ease: ease, hits: hits,
+    paintCons: function (big) { return { c: paintCons(big) }; }, models: models, brkCanvas: brkCanvas, SCREENS: SCREENS, paintScreen: paintScreen, parts: parts, ease: ease, hits: hits, isKey: isKey, KNOB2: KNOB2, BODY: BODY, pushed: pushed, pushMat: pushMat,
     R: { g3x: G3X, g5: G5, gmc: GMC, gnc: GNC, gnx: GNX, gtr: GTR, con: CON, abrk: ABR, elt: ELT, bag: BAG, trim: TRIM }
   };
 })();

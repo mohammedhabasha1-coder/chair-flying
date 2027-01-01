@@ -107,22 +107,23 @@
 .hclr p { margin: 6px 0; }
 #h-text { font-size: 18px; font-weight: 600; }
 .hrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-/* The notepad: the user's holding clearance form, dark like a kneeboard app in both themes. */
-.hform { background: #131a24; color: #fff; border: 1px solid #4a5f76; padding: 16px 14px 12px; margin: 0 0 12px; }
+/* The notepad: the user's holding clearance form, white paper in light mode, a dark kneeboard in dark mode. */
+.hform { --ink: #13202e; --pen: #0b5cad; --rule: #5a6b7d; --hint: #5a6b7d; background: #fff; color: var(--ink); border: 1px solid #b9c5d1; border-radius: 4px; padding: 16px 14px 12px; margin: 0 0 12px; }
+:root.dark .hform { --ink: #fff; --pen: #8ec5ff; --rule: #fff; --hint: #8494a6; background: #131a24; border-color: #4a5f76; }
 .hform-t { text-align: center; font-size: 17px; margin-bottom: 18px; }
 .hline { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 14px; font-size: 16px; line-height: 1; white-space: nowrap; }
 .hline label, .hturns > span { padding-bottom: 6px; }
 .hline input {
-  min-width: 0; width: 0; height: 44px; padding: 14px 4px 2px; border: 0; border-bottom: 1.5px solid #fff; border-radius: 0;
-  background: transparent; color: #8ec5ff; font: 600 17px ui-monospace, Consolas, Menlo, monospace; text-transform: uppercase;
+  min-width: 0; width: 0; height: 44px; padding: 14px 4px 2px; border: 0; border-bottom: 1.5px solid var(--rule); border-radius: 0;
+  background: transparent; color: var(--pen); font: 600 17px ui-monospace, Consolas, Menlo, monospace; text-transform: uppercase;
 }
 .hline input:focus, .hform textarea:focus { outline: none; border-color: #4a9be8; box-shadow: 0 1px 0 #4a9be8; }
 .hturns { display: flex; align-items: flex-end; gap: 2px; }
-.hturns button { display: flex; align-items: flex-end; min-height: 44px; padding: 16px 6px 6px; border: 0; background: none; color: #fff; font: inherit; line-height: 1; position: relative; cursor: pointer; }
-.hturns button[aria-pressed="true"]::after { content: ""; position: absolute; inset: 9px -1px -1px; border: 2.5px solid #8ec5ff; border-radius: 50%; }
+.hturns button { display: flex; align-items: flex-end; min-height: 44px; padding: 16px 6px 6px; border: 0; background: none; color: inherit; font: inherit; line-height: 1; position: relative; cursor: pointer; }
+.hturns button[aria-pressed="true"]::after { content: ""; position: absolute; inset: 9px -1px -1px; border: 2.5px solid var(--pen); border-radius: 50%; }
 .hturns button:focus-visible { outline: 2px solid #4a9be8; }
-.hform textarea { display: block; width: 100%; min-height: 84px; resize: vertical; padding: 8px 4px; border: 0; background: transparent; color: #8ec5ff; font: 600 17px ui-monospace, Consolas, Menlo, monospace; }
-.hform textarea::placeholder { color: #8494a6; font: 400 14px sans-serif; }
+.hform textarea { display: block; width: 100%; min-height: 84px; resize: vertical; padding: 8px 4px; border: 0; background: transparent; color: var(--pen); font: 600 17px ui-monospace, Consolas, Menlo, monospace; }
+.hform textarea::placeholder { color: var(--hint); opacity: 1; font: 400 14px sans-serif; }
 @media (max-width: 420px) { .hline { font-size: 14px; gap: 5px; } .hturns button { padding-inline: 4px; } }
 .htip { background: var(--accent-soft); }
 .hentry { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 10px; }

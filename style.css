@@ -17,24 +17,23 @@
   --shadow: 0 1px 2px rgba(16, 32, 48, .08), 0 2px 8px rgba(16, 32, 48, .06);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0d1620;
-    --card: #17222e;
-    --text: #e8eef4;
-    --muted: #9aabbd;
-    --line: #2c3a49;
-    --accent: #4a9be8;
-    --accent-ink: #06121f;
-    --accent-soft: #15304a;
-    --ok: #4cc27a;
-    --ok-soft: #12301f;
-    --bad: #f0736a;
-    --bad-soft: #3a1714;
-    --warn: #f0b45a;
-    --warn-soft: #3a2a10;
-    --shadow: none;
-  }
+/* Dark: look.js puts this class on (your pick on the home page, or your device) */
+:root.dark {
+  --bg: #0d1620;
+  --card: #17222e;
+  --text: #e8eef4;
+  --muted: #9aabbd;
+  --line: #2c3a49;
+  --accent: #4a9be8;
+  --accent-ink: #06121f;
+  --accent-soft: #15304a;
+  --ok: #4cc27a;
+  --ok-soft: #12301f;
+  --bad: #f0736a;
+  --bad-soft: #3a1714;
+  --warn: #f0b45a;
+  --warn-soft: #3a2a10;
+  --shadow: none;
 }
 
 * { box-sizing: border-box; }
@@ -149,7 +148,7 @@ h3 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: v
 @media (max-width: 699px) { .bonus-pill ~ .counter span { display: none; } body.flying:not(.pattern) #app .seg-head:has(.bonus-pill) h2 { font-size: 15px; } .seg-head:has(.bonus-pill) { gap: 7px; } .seg-head .bonus-pill { margin-left: 0; } }
 .bonus-card { border-left: 5px solid #ffd60a; }
 .bonus-card .label { margin-bottom: 4px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #8a6400; }
-@media (prefers-color-scheme: dark) { .bonus-card .label { color: #ffd60a; } }
+:root.dark .bonus-card .label { color: #ffd60a; }
 .bonus-card p { margin: 4px 0 10px; font-size: 15px; line-height: 1.45; }
 .bonus-card .short { margin-bottom: 8px; font-weight: 600; }
 .bonus-card .bonus-btn { justify-content: center; margin: 0; border-style: solid; }
@@ -159,6 +158,7 @@ h3 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: v
 
 /* ---------- Choice chips (runway) ---------- */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.look .chip { flex: 1 1 auto; padding-left: 10px; padding-right: 10px; text-align: center; }
 .chip {
   flex: 1 1 30%; min-height: 56px; padding: 8px 10px; position: relative; overflow: hidden;
   border: 2px solid var(--line); border-radius: 12px; background: var(--card);
@@ -409,7 +409,7 @@ body.cockpit .scene-mark { display: none; }
 /* ---------- In a flight: the 3D view fills the window, the steps sit in a panel on top ---------- */
 /* Upright screens: the panel is along the bottom. Wide screens: down the right side. */
 :root { --panel: rgba(238, 242, 246, .92); --panel-w: clamp(290px, 34vw, 400px); --panel-h: 44vh; }
-@media (prefers-color-scheme: dark) { :root { --panel: rgba(13, 22, 32, .86); } }
+:root.dark { --panel: rgba(13, 22, 32, .86); }
 @supports (height: 1dvh) { :root { --panel-h: 44dvh; } }
 #app.quiz { --panel-h: 49vh; }
 @supports (height: 1dvh) { #app.quiz { --panel-h: 49dvh; } }

@@ -1,0 +1,1034 @@
+{
+ "c1.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Tyler airport, Garland Six departure, Tyler transition, then direct. Climb and maintain three thousand, expect five thousand one zero minutes after departure. Departure frequency one two four point three. Squawk four six two one."
+ ],
+ "c1-r.mp3": [
+  "pilot",
+  "Cleared to Tyler, Garland Six departure, Tyler transition, then direct. three thousand, expect five thousand in one zero minutes. one two four point three. Squawk four six two one."
+ ],
+ "c2.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Tyler airport, Garland Six departure, Tyler transition, then direct. Climb and maintain two thousand, expect seven thousand one zero minutes after departure. Departure frequency one two four point three. Squawk one four seven three."
+ ],
+ "c2-r.mp3": [
+  "pilot",
+  "Cleared to Tyler, Garland Six departure, Tyler transition, then direct. two thousand, expect seven thousand in one zero minutes. one two four point three. Squawk one four seven three."
+ ],
+ "c3.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Tyler airport, Garland Six departure, Tyler transition, then as filed. Climb and maintain three thousand, expect five thousand one zero minutes after departure. Departure frequency one two four point three. Squawk five two three zero."
+ ],
+ "c3-r.mp3": [
+  "pilot",
+  "Cleared to Tyler, Garland Six departure, Tyler transition, then as filed. three thousand, expect five thousand in one zero minutes. one two four point three. Squawk five two three zero."
+ ],
+ "c4.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Longview airport, Garland Six departure, Gregg County transition, then direct. Climb and maintain three thousand, expect five thousand one zero minutes after departure. Departure frequency one two four point three. Squawk six one one seven."
+ ],
+ "c4-r.mp3": [
+  "pilot",
+  "Cleared to Longview, Garland Six departure, Gregg County transition, then direct. three thousand, expect five thousand in one zero minutes. one two four point three. Squawk six one one seven."
+ ],
+ "c5.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Longview airport, Garland Six departure, Gregg County transition, then direct. Climb and maintain two thousand, expect seven thousand one zero minutes after departure. Departure frequency one two four point three. Squawk two seven four five."
+ ],
+ "c5-r.mp3": [
+  "pilot",
+  "Cleared to Longview, Garland Six departure, Gregg County transition, then direct. two thousand, expect seven thousand in one zero minutes. one two four point three. Squawk two seven four five."
+ ],
+ "c6.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Longview airport, Garland Six departure, Gregg County transition, then as filed. Climb and maintain three thousand, expect five thousand one zero minutes after departure. Departure frequency one two four point three. Squawk three five zero six. Hold for release."
+ ],
+ "c6-r.mp3": [
+  "pilot",
+  "Cleared to Longview, Garland Six departure, Gregg County transition, then as filed. three thousand, expect five thousand in one zero minutes. one two four point three. Squawk three five zero six. Hold for release."
+ ],
+ "c7.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Paris airport, Garland Six departure, Paris transition, then direct. Climb and maintain three thousand, expect five thousand one zero minutes after departure. Departure frequency one two four point three. Squawk zero three six two."
+ ],
+ "c7-r.mp3": [
+  "pilot",
+  "Cleared to Paris, Garland Six departure, Paris transition, then direct. three thousand, expect five thousand in one zero minutes. one two four point three. Squawk zero three six two."
+ ],
+ "c8.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Paris airport, Garland Six departure, Paris transition, then direct. Climb and maintain two thousand, expect five thousand one zero minutes after departure. Departure frequency one two four point three. Squawk four one five four."
+ ],
+ "c8-r.mp3": [
+  "pilot",
+  "Cleared to Paris, Garland Six departure, Paris transition, then direct. two thousand, expect five thousand in one zero minutes. one two four point three. Squawk four one five four."
+ ],
+ "c9.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Paris airport, Garland Six departure, Paris transition, then as filed. Climb and maintain three thousand, expect five thousand one zero minutes after departure. Departure frequency one two four point three. Squawk seven zero two one."
+ ],
+ "c9-r.mp3": [
+  "pilot",
+  "Cleared to Paris, Garland Six departure, Paris transition, then as filed. three thousand, expect five thousand in one zero minutes. one two four point three. Squawk seven zero two one."
+ ],
+ "c10.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Waco airport, Joe Pool Eight departure, Waco transition, then direct. Climb and maintain three thousand, expect four thousand one zero minutes after departure. Departure frequency one two four point three. Squawk five six four seven."
+ ],
+ "c10-r.mp3": [
+  "pilot",
+  "Cleared to Waco, Joe Pool Eight departure, Waco transition, then direct. three thousand, expect four thousand in one zero minutes. one two four point three. Squawk five six four seven."
+ ],
+ "c11.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Waco airport, Joe Pool Eight departure, Waco transition, then direct. Climb and maintain two thousand, expect six thousand one zero minutes after departure. Departure frequency one two four point three. Squawk one seven three five."
+ ],
+ "c11-r.mp3": [
+  "pilot",
+  "Cleared to Waco, Joe Pool Eight departure, Waco transition, then direct. two thousand, expect six thousand in one zero minutes. one two four point three. Squawk one seven three five."
+ ],
+ "c12.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Waco airport, Joe Pool Eight departure, Waco transition, then as filed. Climb and maintain three thousand, expect four thousand one zero minutes after departure. Departure frequency one two four point three. Squawk two two one zero. Hold for release."
+ ],
+ "c12-r.mp3": [
+  "pilot",
+  "Cleared to Waco, Joe Pool Eight departure, Waco transition, then as filed. three thousand, expect four thousand in one zero minutes. one two four point three. Squawk two two one zero. Hold for release."
+ ],
+ "c13.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Wichita Falls airport, Kingdom Five departure, Wichita Falls transition, then direct. Climb and maintain three thousand, expect four thousand one zero minutes after departure. Departure frequency one two four point three. Squawk six four zero three."
+ ],
+ "c13-r.mp3": [
+  "pilot",
+  "Cleared to Wichita Falls, Kingdom Five departure, Wichita Falls transition, then direct. three thousand, expect four thousand in one zero minutes. one two four point three. Squawk six four zero three."
+ ],
+ "c14.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Wichita Falls airport, Kingdom Five departure, Wichita Falls transition, then direct. Climb and maintain two thousand, expect six thousand one zero minutes after departure. Departure frequency one two four point three. Squawk three two seven one."
+ ],
+ "c14-r.mp3": [
+  "pilot",
+  "Cleared to Wichita Falls, Kingdom Five departure, Wichita Falls transition, then direct. two thousand, expect six thousand in one zero minutes. one two four point three. Squawk three two seven one."
+ ],
+ "c15.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Wichita Falls airport, Kingdom Five departure, Wichita Falls transition, then as filed. Climb and maintain three thousand, expect four thousand one zero minutes after departure. Departure frequency one two four point three. Squawk four five three six."
+ ],
+ "c15-r.mp3": [
+  "pilot",
+  "Cleared to Wichita Falls, Kingdom Five departure, Wichita Falls transition, then as filed. three thousand, expect four thousand in one zero minutes. one two four point three. Squawk four five three six."
+ ],
+ "c16.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Mineral Wells airport, Kingdom Five departure, Millsap transition, then direct. Climb and maintain three thousand, expect four thousand one zero minutes after departure. Departure frequency one two four point three. Squawk zero seven one four."
+ ],
+ "c16-r.mp3": [
+  "pilot",
+  "Cleared to Mineral Wells, Kingdom Five departure, Millsap transition, then direct. three thousand, expect four thousand in one zero minutes. one two four point three. Squawk zero seven one four."
+ ],
+ "c17.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Mineral Wells airport, Kingdom Five departure, Millsap transition, then direct. Climb and maintain two thousand, expect six thousand one zero minutes after departure. Departure frequency one two four point three. Squawk five one six two."
+ ],
+ "c17-r.mp3": [
+  "pilot",
+  "Cleared to Mineral Wells, Kingdom Five departure, Millsap transition, then direct. two thousand, expect six thousand in one zero minutes. one two four point three. Squawk five one six two."
+ ],
+ "c18.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Mineral Wells airport, Kingdom Five departure, Millsap transition, then as filed. Climb and maintain three thousand, expect four thousand one zero minutes after departure. Departure frequency one two four point three. Squawk two three five seven. Hold for release."
+ ],
+ "c18-r.mp3": [
+  "pilot",
+  "Cleared to Mineral Wells, Kingdom Five departure, Millsap transition, then as filed. three thousand, expect four thousand in one zero minutes. one two four point three. Squawk two three five seven. Hold for release."
+ ],
+ "c19.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Ardmore airport, Texoma Five departure, Ardmore transition, then direct. Climb and maintain three thousand, expect four thousand one zero minutes after departure. Departure frequency one two four point three. Squawk six zero two zero."
+ ],
+ "c19-r.mp3": [
+  "pilot",
+  "Cleared to Ardmore, Texoma Five departure, Ardmore transition, then direct. three thousand, expect four thousand in one zero minutes. one two four point three. Squawk six zero two zero."
+ ],
+ "c20.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Ardmore airport, Texoma Five departure, Ardmore transition, then direct. Climb and maintain two thousand, expect six thousand one zero minutes after departure. Departure frequency one two four point three. Squawk one two four six."
+ ],
+ "c20-r.mp3": [
+  "pilot",
+  "Cleared to Ardmore, Texoma Five departure, Ardmore transition, then direct. two thousand, expect six thousand in one zero minutes. one two four point three. Squawk one two four six."
+ ],
+ "c21.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Ardmore airport, Texoma Five departure, Ardmore transition, then as filed. Climb and maintain three thousand, expect four thousand one zero minutes after departure. Departure frequency one two four point three. Squawk three six one four."
+ ],
+ "c21-r.mp3": [
+  "pilot",
+  "Cleared to Ardmore, Texoma Five departure, Ardmore transition, then as filed. three thousand, expect four thousand in one zero minutes. one two four point three. Squawk three six one four."
+ ],
+ "c22.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Oklahoma City airport, Texoma Five departure, Ardmore transition, then as filed. Climb and maintain three thousand, expect six thousand one zero minutes after departure. Departure frequency one two four point three. Squawk four seven zero five."
+ ],
+ "c22-r.mp3": [
+  "pilot",
+  "Cleared to Oklahoma City, Texoma Five departure, Ardmore transition, then as filed. three thousand, expect six thousand in one zero minutes. one two four point three. Squawk four seven zero five."
+ ],
+ "c23.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Oklahoma City airport, Texoma Five departure, Ardmore transition, then as filed. Climb and maintain two thousand, expect eight thousand one zero minutes after departure. Departure frequency one two four point three. Squawk seven one four three."
+ ],
+ "c23-r.mp3": [
+  "pilot",
+  "Cleared to Oklahoma City, Texoma Five departure, Ardmore transition, then as filed. two thousand, expect eight thousand in one zero minutes. one two four point three. Squawk seven one four three."
+ ],
+ "c24.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Oklahoma City airport, Texoma Five departure, Ardmore transition, then as filed. Climb and maintain three thousand, expect six thousand one zero minutes after departure. Departure frequency one two four point three. Squawk five three zero one. Hold for release."
+ ],
+ "c24-r.mp3": [
+  "pilot",
+  "Cleared to Oklahoma City, Texoma Five departure, Ardmore transition, then as filed. three thousand, expect six thousand in one zero minutes. one two four point three. Squawk five three zero one. Hold for release."
+ ],
+ "c25.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the College Station airport, Joe Pool Eight departure, College Station transition, then as filed. Climb and maintain three thousand, expect seven thousand one zero minutes after departure. Departure frequency one two four point three. Squawk two six three four."
+ ],
+ "c25-r.mp3": [
+  "pilot",
+  "Cleared to College Station, Joe Pool Eight departure, College Station transition, then as filed. three thousand, expect seven thousand in one zero minutes. one two four point three. Squawk two six three four."
+ ],
+ "c26.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the College Station airport, Joe Pool Eight departure, College Station transition, then as filed. Climb and maintain two thousand, expect nine thousand one zero minutes after departure. Departure frequency one two four point three. Squawk six five five two."
+ ],
+ "c26-r.mp3": [
+  "pilot",
+  "Cleared to College Station, Joe Pool Eight departure, College Station transition, then as filed. two thousand, expect nine thousand in one zero minutes. one two four point three. Squawk six five five two."
+ ],
+ "c27.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the College Station airport, Joe Pool Eight departure, College Station transition, then as filed. Climb and maintain three thousand, expect seven thousand one zero minutes after departure. Departure frequency one two four point three. Squawk zero four three seven."
+ ],
+ "c27-r.mp3": [
+  "pilot",
+  "Cleared to College Station, Joe Pool Eight departure, College Station transition, then as filed. three thousand, expect seven thousand in one zero minutes. one two four point three. Squawk zero four three seven."
+ ],
+ "v1.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Denton airport, on departure fly heading two seven zero, radar vectors, then direct. Maintain three thousand. Departure frequency one two four point three. Squawk one five six zero."
+ ],
+ "v1-r.mp3": [
+  "pilot",
+  "Cleared to Denton, on departure fly heading two seven zero, radar vectors, then direct. Maintain three thousand. one two four point three. Squawk one five six zero."
+ ],
+ "v2.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the North Texas Regional airport, on departure fly heading three six zero, radar vectors, then direct. Maintain three thousand. Departure frequency one two four point three. Squawk three zero two five."
+ ],
+ "v2-r.mp3": [
+  "pilot",
+  "Cleared to North Texas Regional, on departure fly heading three six zero, radar vectors, then direct. Maintain three thousand. one two four point three. Squawk three zero two five."
+ ],
+ "v3.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Greenville airport, on departure fly heading zero niner zero, radar vectors, then direct. Maintain three thousand. Departure frequency one two four point three. Squawk four two seven seven."
+ ],
+ "v3-r.mp3": [
+  "pilot",
+  "Cleared to Greenville, on departure fly heading zero niner zero, radar vectors, then direct. Maintain three thousand. one two four point three. Squawk four two seven seven."
+ ],
+ "v4.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Denton airport, on departure fly heading two seven zero, radar vectors, then direct. Climb and maintain two thousand, expect four thousand one zero minutes after departure. Departure frequency one two four point three. Squawk five seven one six."
+ ],
+ "v4-r.mp3": [
+  "pilot",
+  "Cleared to Denton, on departure fly heading two seven zero, radar vectors, then direct. two thousand, expect four thousand in one zero minutes. one two four point three. Squawk five seven one six."
+ ],
+ "z1.mp3": [
+  "gnd",
+  "McKinney Clearance. Clearance void if not off by zero six two zero. Cleared to the Tyler airport, Garland Six departure, Tyler transition, then as filed. Climb and maintain three thousand, expect five thousand one zero minutes after departure. Departure frequency one two four point three. Squawk two zero six one. If not off by zero six two zero, advise not later than zero six five zero of intentions. Time now zero six one zero."
+ ],
+ "z1-r.mp3": [
+  "pilot",
+  "Cleared to Tyler, Garland Six departure, Tyler transition, then as filed. three thousand, expect five thousand in one zero minutes. one two four point three. Squawk two zero six one. Void at zero six two zero, advise by zero six five zero."
+ ],
+ "z2.mp3": [
+  "gnd",
+  "McKinney Clearance. Clearance void if not off by zero five five five. Cleared to the Waco airport, Joe Pool Eight departure, Waco transition, then as filed. Climb and maintain three thousand, expect four thousand one zero minutes after departure. Departure frequency one two four point three. Squawk six seven three four. If not off by zero five five five, advise not later than zero six two five of intentions. Time now zero five four five."
+ ],
+ "z2-r.mp3": [
+  "pilot",
+  "Cleared to Waco, Joe Pool Eight departure, Waco transition, then as filed. three thousand, expect four thousand in one zero minutes. one two four point three. Squawk six seven three four. Void at zero five five five, advise by zero six two five."
+ ],
+ "z3.mp3": [
+  "gnd",
+  "McKinney Clearance. Clearance void if not off by two two two five. Cleared to the Ardmore airport, Texoma Five departure, Ardmore transition, then as filed. Climb and maintain three thousand, expect four thousand one zero minutes after departure. Departure frequency one two four point three. Squawk one three zero two. If not off by two two two five, advise not later than two two five five of intentions. Time now two two one five."
+ ],
+ "z3-r.mp3": [
+  "pilot",
+  "Cleared to Ardmore, Texoma Five departure, Ardmore transition, then as filed. three thousand, expect four thousand in one zero minutes. one two four point three. Squawk one three zero two. Void at two two two five, advise by two two five five."
+ ],
+ "z4.mp3": [
+  "gnd",
+  "McKinney Clearance. Clearance void if not off by two one five zero. Cleared to the Paris airport, Garland Six departure, Paris transition, then as filed. Climb and maintain three thousand, expect five thousand one zero minutes after departure. Departure frequency one two four point three. Squawk seven four five zero. If not off by two one five zero, advise not later than two two two zero of intentions. Time now two one four zero."
+ ],
+ "z4-r.mp3": [
+  "pilot",
+  "Cleared to Paris, Garland Six departure, Paris transition, then as filed. three thousand, expect five thousand in one zero minutes. one two four point three. Squawk seven four five zero. Void at two one five zero, advise by two two two zero."
+ ],
+ "s1.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Tyler VOR, Garland Six departure, Tyler transition. Climb and maintain three thousand, expect five thousand one zero minutes after departure. Departure frequency one two four point three. Squawk four three five two. Expect further clearance at one eight four five. Time now one eight one zero."
+ ],
+ "s1-r.mp3": [
+  "pilot",
+  "Cleared to the Tyler VOR, Garland Six departure, Tyler transition. three thousand, expect five thousand in one zero minutes. one two four point three. Squawk four three five two. Expect further clearance at one eight four five."
+ ],
+ "s2.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Ardmore VORTAC, Texoma Five departure, Ardmore transition. Climb and maintain three thousand, expect six thousand one zero minutes after departure. Departure frequency one two four point three. Squawk six two one seven. Expect further clearance at two one three zero. Time now two zero five zero."
+ ],
+ "s2-r.mp3": [
+  "pilot",
+  "Cleared to the Ardmore VORTAC, Texoma Five departure, Ardmore transition. three thousand, expect six thousand in one zero minutes. one two four point three. Squawk six two one seven. Expect further clearance at two one three zero."
+ ],
+ "s3.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Millsap VORTAC, Kingdom Five departure, Millsap transition. Climb and maintain two thousand, expect four thousand one zero minutes after departure. Departure frequency one two four point three. Squawk one five six four. Expect further clearance at one five two zero. Time now one four four five."
+ ],
+ "s3-r.mp3": [
+  "pilot",
+  "Cleared to the Millsap VORTAC, Kingdom Five departure, Millsap transition. two thousand, expect four thousand in one zero minutes. one two four point three. Squawk one five six four. Expect further clearance at one five two zero."
+ ],
+ "s4.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Gregg County VORTAC, Garland Six departure, Gregg County transition. Climb and maintain three thousand, expect seven thousand one zero minutes after departure. Departure frequency one two four point three. Squawk five zero seven three. Expect further clearance at zero zero one five. Time now two three three five."
+ ],
+ "s4-r.mp3": [
+  "pilot",
+  "Cleared to the Gregg County VORTAC, Garland Six departure, Gregg County transition. three thousand, expect seven thousand in one zero minutes. one two four point three. Squawk five zero seven three. Expect further clearance at zero zero one five."
+ ],
+ "s5.mp3": [
+  "gnd",
+  "McKinney Ground. Cleared to the Bonham VORTAC, on departure fly heading zero six zero, radar vectors, then direct. Maintain three thousand. Departure frequency one two four point three. Squawk two four three six. Expect further clearance at one seven zero five. Time now one six four zero."
+ ],
+ "s5-r.mp3": [
+  "pilot",
+  "Cleared to the Bonham VORTAC, on departure fly heading zero six zero, radar vectors, then direct. Maintain three thousand. one two four point three. Squawk two four three six. Expect further clearance at one seven zero five."
+ ],
+ "t1.mp3": [
+  "gnd",
+  "McKinney Ground. Runway one eight, taxi via Alpha, Alpha one, Bravo, Bravo one."
+ ],
+ "t1-r.mp3": [
+  "pilot",
+  "Runway one eight via Alpha, Alpha one, Bravo, Bravo one."
+ ],
+ "t2.mp3": [
+  "gnd",
+  "McKinney Ground. Runway three six, taxi via Alpha, Alpha three, Bravo, Bravo seven."
+ ],
+ "t2-r.mp3": [
+  "pilot",
+  "Runway three six via Alpha, Alpha three, Bravo, Bravo seven."
+ ],
+ "t3.mp3": [
+  "gnd",
+  "McKinney Ground. Runway one eight, taxi via Alpha, Alpha one, Bravo, Bravo one, hold short of runway one eight."
+ ],
+ "t3-r.mp3": [
+  "pilot",
+  "Runway one eight via Alpha, Alpha one, Bravo, Bravo one, hold short of runway one eight."
+ ],
+ "t4.mp3": [
+  "gnd",
+  "McKinney Ground. Runway three six, taxi via Alpha, Alpha three, Bravo, Bravo seven, hold short of runway three six."
+ ],
+ "t4-r.mp3": [
+  "pilot",
+  "Runway three six via Alpha, Alpha three, Bravo, Bravo seven, hold short of runway three six."
+ ],
+ "t5.mp3": [
+  "gnd",
+  "McKinney Ground. Runway one eight, taxi via Alpha, Alpha one, hold short of Bravo. Traffic is a Citation on Bravo."
+ ],
+ "t5-r.mp3": [
+  "pilot",
+  "Runway one eight via Alpha, Alpha one, hold short of Bravo."
+ ],
+ "t6.mp3": [
+  "gnd",
+  "McKinney Ground. Runway three six, taxi via Alpha, Alpha three, hold short of Bravo. Give way to the Cessna on Bravo."
+ ],
+ "t6-r.mp3": [
+  "pilot",
+  "Runway three six via Alpha, Alpha three, hold short of Bravo."
+ ],
+ "t7.mp3": [
+  "gnd",
+  "McKinney Ground. Runway one eight, taxi via Alpha, Bravo three, Bravo, Bravo one."
+ ],
+ "t7-r.mp3": [
+  "pilot",
+  "Runway one eight via Alpha, Bravo three, Bravo, Bravo one."
+ ],
+ "t8.mp3": [
+  "gnd",
+  "McKinney Ground. Runway three six, taxi via Alpha, Bravo five, Bravo, Bravo seven."
+ ],
+ "t8-r.mp3": [
+  "pilot",
+  "Runway three six via Alpha, Bravo five, Bravo, Bravo seven."
+ ],
+ "t9.mp3": [
+  "gnd",
+  "McKinney Ground. Runway one eight, taxi via Alpha, Alpha two, Bravo, Bravo one, hold short of runway one eight."
+ ],
+ "t9-r.mp3": [
+  "pilot",
+  "Runway one eight via Alpha, Alpha two, Bravo, Bravo one, hold short of runway one eight."
+ ],
+ "t10.mp3": [
+  "gnd",
+  "McKinney Ground. Runway three six, taxi via Alpha, Alpha three, Bravo, Alpha five. Advise when the run-up is complete."
+ ],
+ "t10-r.mp3": [
+  "pilot",
+  "Runway three six via Alpha, Alpha three, Bravo, Alpha five."
+ ],
+ "t11.mp3": [
+  "gnd",
+  "McKinney Ground. Runway one eight, taxi via Bravo three, Bravo, Bravo two, hold short of runway one eight."
+ ],
+ "t11-r.mp3": [
+  "pilot",
+  "Runway one eight via Bravo three, Bravo, Bravo two, hold short of runway one eight."
+ ],
+ "t12.mp3": [
+  "gnd",
+  "McKinney Ground. Runway three six, taxi via Alpha, Alpha three, Bravo, Bravo six, hold short of runway three six."
+ ],
+ "t12-r.mp3": [
+  "pilot",
+  "Runway three six via Alpha, Alpha three, Bravo, Bravo six, hold short of runway three six."
+ ],
+ "t13.mp3": [
+  "gnd",
+  "McKinney Ground. Taxi to parking via Bravo, Bravo three, Alpha."
+ ],
+ "t13-r.mp3": [
+  "pilot",
+  "Parking via Bravo, Bravo three, Alpha."
+ ],
+ "t14.mp3": [
+  "gnd",
+  "McKinney Ground. Taxi to parking via Bravo four, Bravo, Bravo three, Alpha."
+ ],
+ "t14-r.mp3": [
+  "pilot",
+  "Parking via Bravo four, Bravo, Bravo three, Alpha."
+ ],
+ "t15.mp3": [
+  "gnd",
+  "McKinney Ground. Taxi to parking via Bravo, Alpha three, Alpha, hold short of Alpha. Company traffic is on Alpha."
+ ],
+ "t15-r.mp3": [
+  "pilot",
+  "Parking via Bravo, Alpha three, Alpha, hold short of Alpha."
+ ],
+ "t16.mp3": [
+  "gnd",
+  "McKinney Ground. Taxi to parking via Bravo, Bravo five, Alpha."
+ ],
+ "t16-r.mp3": [
+  "pilot",
+  "Parking via Bravo, Bravo five, Alpha."
+ ],
+ "a1.mp3": [
+  "app",
+  "Lone Star Approach, radar contact. Fly heading three six zero, maintain three thousand, expect vectors ILS runway one eight approach."
+ ],
+ "a1-r.mp3": [
+  "pilot",
+  "Heading three six zero, maintain three thousand, expect vectors ILS runway one eight approach."
+ ],
+ "a2.mp3": [
+  "app",
+  "Lone Star Approach, radar contact. Fly heading zero two zero, descend and maintain three thousand, expect vectors R-nav runway one eight approach."
+ ],
+ "a2-r.mp3": [
+  "pilot",
+  "Heading zero two zero, descend and maintain three thousand, expect vectors R-nav runway one eight approach."
+ ],
+ "a3.mp3": [
+  "app",
+  "Lone Star Approach, radar contact. Fly heading one eight zero, maintain three thousand, expect vectors R-nav runway three six approach."
+ ],
+ "a3-r.mp3": [
+  "pilot",
+  "Heading one eight zero, maintain three thousand, expect vectors R-nav runway three six approach."
+ ],
+ "a4.mp3": [
+  "app",
+  "Lone Star Approach, radar contact. Fly heading one six zero, descend and maintain four thousand, expect vectors R-nav runway three six approach."
+ ],
+ "a4-r.mp3": [
+  "pilot",
+  "Heading one six zero, descend and maintain four thousand, expect vectors R-nav runway three six approach."
+ ],
+ "a5.mp3": [
+  "app",
+  "Lone Star Approach, radar contact. Fly heading three four zero, maintain two thousand four hundred, expect vectors ILS runway one eight approach."
+ ],
+ "a5-r.mp3": [
+  "pilot",
+  "Heading three four zero, maintain two thousand four hundred, expect vectors ILS runway one eight approach."
+ ],
+ "a6.mp3": [
+  "app",
+  "Lone Star Approach, radar contact. Fly heading zero five zero, descend and maintain three thousand, expect the VOR DME alpha approach."
+ ],
+ "a6-r.mp3": [
+  "pilot",
+  "Heading zero five zero, descend and maintain three thousand, expect the VOR DME alpha approach."
+ ],
+ "a7.mp3": [
+  "app",
+  "Lone Star Approach, radar contact. Fly heading two seven zero, maintain four thousand, expect vectors R-nav runway one eight approach."
+ ],
+ "a7-r.mp3": [
+  "pilot",
+  "Heading two seven zero, maintain four thousand, expect vectors R-nav runway one eight approach."
+ ],
+ "a8.mp3": [
+  "app",
+  "Lone Star Approach, radar contact. Fly heading three five zero, descend and maintain two thousand four hundred, expect vectors localizer runway one eight approach."
+ ],
+ "a8-r.mp3": [
+  "pilot",
+  "Heading three five zero, descend and maintain two thousand four hundred, expect vectors localizer runway one eight approach."
+ ],
+ "p1.mp3": [
+  "app",
+  "You're four miles from Jippuck, turn left heading two one zero, maintain two thousand four hundred until established on the localizer, cleared ILS runway one eight approach."
+ ],
+ "p1-r.mp3": [
+  "pilot",
+  "Turn left heading two one zero, maintain two thousand four hundred until established on the localizer, cleared ILS runway one eight approach."
+ ],
+ "p2.mp3": [
+  "app",
+  "You're seven miles from Jippuck, turn left heading two one zero, maintain two thousand four hundred until established on the localizer, cleared ILS runway one eight approach."
+ ],
+ "p2-r.mp3": [
+  "pilot",
+  "Turn left heading two one zero, maintain two thousand four hundred until established on the localizer, cleared ILS runway one eight approach."
+ ],
+ "p3.mp3": [
+  "app",
+  "You're three miles from Jippuck, turn left heading two one zero, maintain two thousand four hundred until established on the localizer, cleared ILS runway one eight approach. Contact McKinney Tower one one eight point eight two five."
+ ],
+ "p3-r.mp3": [
+  "pilot",
+  "Turn left heading two one zero, maintain two thousand four hundred until established on the localizer, cleared ILS runway one eight approach. Tower on one one eight point eight two five."
+ ],
+ "p4.mp3": [
+  "app",
+  "You're five miles from Jippuck, turn right heading one five zero, maintain two thousand four hundred until established on the localizer, cleared ILS runway one eight approach."
+ ],
+ "p4-r.mp3": [
+  "pilot",
+  "Turn right heading one five zero, maintain two thousand four hundred until established on the localizer, cleared ILS runway one eight approach."
+ ],
+ "p5.mp3": [
+  "app",
+  "You're six miles from Jippuck, turn right heading one five zero, maintain two thousand four hundred until established on the localizer, cleared ILS runway one eight approach."
+ ],
+ "p5-r.mp3": [
+  "pilot",
+  "Turn right heading one five zero, maintain two thousand four hundred until established on the localizer, cleared ILS runway one eight approach."
+ ],
+ "p6.mp3": [
+  "app",
+  "You're four miles from Jippuck, turn right heading one five zero, maintain two thousand four hundred until established on the localizer, cleared ILS runway one eight approach. Contact McKinney Tower one one eight point eight two five."
+ ],
+ "p6-r.mp3": [
+  "pilot",
+  "Turn right heading one five zero, maintain two thousand four hundred until established on the localizer, cleared ILS runway one eight approach. Tower on one one eight point eight two five."
+ ],
+ "p7.mp3": [
+  "app",
+  "You're four miles from Eye-koaty, turn left heading two one zero, maintain three thousand until established, cleared R-nav runway one eight approach."
+ ],
+ "p7-r.mp3": [
+  "pilot",
+  "Turn left heading two one zero, maintain three thousand until established, cleared R-nav runway one eight approach."
+ ],
+ "p8.mp3": [
+  "app",
+  "You're seven miles from Eye-koaty, turn left heading two one zero, maintain three thousand until established, cleared R-nav runway one eight approach."
+ ],
+ "p8-r.mp3": [
+  "pilot",
+  "Turn left heading two one zero, maintain three thousand until established, cleared R-nav runway one eight approach."
+ ],
+ "p9.mp3": [
+  "app",
+  "You're three miles from Eye-koaty, turn left heading two one zero, maintain three thousand until established, cleared R-nav runway one eight approach. Contact McKinney Tower one one eight point eight two five."
+ ],
+ "p9-r.mp3": [
+  "pilot",
+  "Turn left heading two one zero, maintain three thousand until established, cleared R-nav runway one eight approach. Tower on one one eight point eight two five."
+ ],
+ "p10.mp3": [
+  "app",
+  "You're five miles from Eye-koaty, turn right heading one five zero, maintain three thousand until established, cleared R-nav runway one eight approach."
+ ],
+ "p10-r.mp3": [
+  "pilot",
+  "Turn right heading one five zero, maintain three thousand until established, cleared R-nav runway one eight approach."
+ ],
+ "p11.mp3": [
+  "app",
+  "You're six miles from Eye-koaty, turn right heading one five zero, maintain three thousand until established, cleared R-nav runway one eight approach."
+ ],
+ "p11-r.mp3": [
+  "pilot",
+  "Turn right heading one five zero, maintain three thousand until established, cleared R-nav runway one eight approach."
+ ],
+ "p12.mp3": [
+  "app",
+  "You're four miles from Eye-koaty, turn right heading one five zero, maintain three thousand until established, cleared R-nav runway one eight approach. Contact McKinney Tower one one eight point eight two five."
+ ],
+ "p12-r.mp3": [
+  "pilot",
+  "Turn right heading one five zero, maintain three thousand until established, cleared R-nav runway one eight approach. Tower on one one eight point eight two five."
+ ],
+ "p13.mp3": [
+  "app",
+  "You're four miles from Eye-leezy, turn left heading zero three zero, maintain three thousand until established, cleared R-nav runway three six approach."
+ ],
+ "p13-r.mp3": [
+  "pilot",
+  "Turn left heading zero three zero, maintain three thousand until established, cleared R-nav runway three six approach."
+ ],
+ "p14.mp3": [
+  "app",
+  "You're seven miles from Eye-leezy, turn left heading zero three zero, maintain three thousand until established, cleared R-nav runway three six approach."
+ ],
+ "p14-r.mp3": [
+  "pilot",
+  "Turn left heading zero three zero, maintain three thousand until established, cleared R-nav runway three six approach."
+ ],
+ "p15.mp3": [
+  "app",
+  "You're three miles from Eye-leezy, turn left heading zero three zero, maintain three thousand until established, cleared R-nav runway three six approach. Contact McKinney Tower one one eight point eight two five."
+ ],
+ "p15-r.mp3": [
+  "pilot",
+  "Turn left heading zero three zero, maintain three thousand until established, cleared R-nav runway three six approach. Tower on one one eight point eight two five."
+ ],
+ "p16.mp3": [
+  "app",
+  "You're five miles from Eye-leezy, turn right heading three three zero, maintain three thousand until established, cleared R-nav runway three six approach."
+ ],
+ "p16-r.mp3": [
+  "pilot",
+  "Turn right heading three three zero, maintain three thousand until established, cleared R-nav runway three six approach."
+ ],
+ "p17.mp3": [
+  "app",
+  "You're six miles from Eye-leezy, turn right heading three three zero, maintain three thousand until established, cleared R-nav runway three six approach."
+ ],
+ "p17-r.mp3": [
+  "pilot",
+  "Turn right heading three three zero, maintain three thousand until established, cleared R-nav runway three six approach."
+ ],
+ "p18.mp3": [
+  "app",
+  "You're four miles from Eye-leezy, turn right heading three three zero, maintain three thousand until established, cleared R-nav runway three six approach. Contact McKinney Tower one one eight point eight two five."
+ ],
+ "p18-r.mp3": [
+  "pilot",
+  "Turn right heading three three zero, maintain three thousand until established, cleared R-nav runway three six approach. Tower on one one eight point eight two five."
+ ],
+ "p19.mp3": [
+  "app",
+  "You're four miles from Jippuck, turn left heading two zero zero, maintain two thousand four hundred until established on the localizer, cleared localizer runway one eight approach."
+ ],
+ "p19-r.mp3": [
+  "pilot",
+  "Turn left heading two zero zero, maintain two thousand four hundred until established on the localizer, cleared localizer runway one eight approach."
+ ],
+ "d1.mp3": [
+  "app",
+  "Lone Star Approach, proceed direct Velsee, cross Velsee at or above three thousand, cleared R-nav runway one eight approach."
+ ],
+ "d1-r.mp3": [
+  "pilot",
+  "Proceed direct Velsee, cross Velsee at or above three thousand, cleared R-nav runway one eight approach."
+ ],
+ "d2.mp3": [
+  "app",
+  "Lone Star Approach, proceed direct Karla, cross Karla at three thousand, cleared R-nav runway one eight approach."
+ ],
+ "d2-r.mp3": [
+  "pilot",
+  "Proceed direct Karla, cross Karla at three thousand, cleared R-nav runway one eight approach."
+ ],
+ "d3.mp3": [
+  "app",
+  "Lone Star Approach, proceed direct One-mee, cross One-mee at or above three thousand, cleared R-nav runway three six approach."
+ ],
+ "d3-r.mp3": [
+  "pilot",
+  "Proceed direct One-mee, cross One-mee at or above three thousand, cleared R-nav runway three six approach."
+ ],
+ "d4.mp3": [
+  "app",
+  "Lone Star Approach, proceed direct Bonham, cross Bonham at or above three thousand, cleared VOR DME alpha approach, circle to land runway one eight."
+ ],
+ "d4-r.mp3": [
+  "pilot",
+  "Proceed direct Bonham, cross Bonham at or above three thousand, cleared VOR DME alpha approach, circle to land runway one eight."
+ ],
+ "d5.mp3": [
+  "app",
+  "Lone Star Approach, proceed direct Sassy, cross Sassy at three thousand, cleared R-nav runway one eight approach."
+ ],
+ "d5-r.mp3": [
+  "pilot",
+  "Proceed direct Sassy, cross Sassy at three thousand, cleared R-nav runway one eight approach."
+ ],
+ "d6.mp3": [
+  "app",
+  "Lone Star Approach, proceed direct Bonham, cross Bonham at or above two thousand five hundred, cleared VOR DME alpha approach, circle to land runway three six."
+ ],
+ "d6-r.mp3": [
+  "pilot",
+  "Proceed direct Bonham, cross Bonham at or above two thousand five hundred, cleared VOR DME alpha approach, circle to land runway three six."
+ ],
+ "m1.mp3": [
+  "twr",
+  "McKinney Tower. On the go, fly heading one eight zero, climb and maintain three thousand, contact Lone Star Approach one two four point three."
+ ],
+ "m1-r.mp3": [
+  "pilot",
+  "Fly heading one eight zero, climb and maintain three thousand, contact Lone Star Approach one two four point three."
+ ],
+ "m2.mp3": [
+  "twr",
+  "McKinney Tower. On the go, fly heading three six zero, climb and maintain three thousand, contact Lone Star Approach one two four point three."
+ ],
+ "m2-r.mp3": [
+  "pilot",
+  "Fly heading three six zero, climb and maintain three thousand, contact Lone Star Approach one two four point three."
+ ],
+ "m3.mp3": [
+  "twr",
+  "McKinney Tower. On the go, fly heading two seven zero, climb and maintain two thousand four hundred, contact Lone Star Approach one two four point three."
+ ],
+ "m3-r.mp3": [
+  "pilot",
+  "Fly heading two seven zero, climb and maintain two thousand four hundred, contact Lone Star Approach one two four point three."
+ ],
+ "x-r18-1.mp3": [
+  "app",
+  "Lone Star Approach, radar contact. Fly heading three six zero, descend and maintain three thousand, expect vectors R-nav runway one eight approach."
+ ],
+ "x-r18-2.mp3": [
+  "app",
+  "Turn left heading two seven zero."
+ ],
+ "x-r18-3.mp3": [
+  "app",
+  "You're seven miles from Eye-koaty, turn left heading two one zero, maintain three thousand until established, cleared R-nav runway one eight approach."
+ ],
+ "x-r36-1.mp3": [
+  "app",
+  "Lone Star Approach, radar contact. Fly heading one eight zero, descend and maintain three thousand, expect vectors R-nav runway three six approach."
+ ],
+ "x-r36-2.mp3": [
+  "app",
+  "Turn left heading zero niner zero."
+ ],
+ "x-r36-3.mp3": [
+  "app",
+  "You're seven miles from Eye-leezy, turn left heading zero three zero, maintain three thousand until established, cleared R-nav runway three six approach."
+ ],
+ "x-i18-1.mp3": [
+  "app",
+  "Lone Star Approach, radar contact. Fly heading three six zero, descend and maintain two thousand four hundred, expect vectors ILS runway one eight approach."
+ ],
+ "x-i18-2.mp3": [
+  "app",
+  "Turn right heading zero niner zero."
+ ],
+ "x-i18-3.mp3": [
+  "app",
+  "You're six miles from Jippuck, turn right heading one five zero, maintain two thousand four hundred until established on the localizer, cleared ILS runway one eight approach."
+ ],
+ "x-k18-1.mp3": [
+  "app",
+  "Lone Star Approach, radar contact. Descend and maintain three thousand, expect the R-nav runway one eight approach, Karla transition."
+ ],
+ "x-k18-3.mp3": [
+  "app",
+  "Proceed direct Karla, cross Karla at three thousand, cleared R-nav runway one eight approach."
+ ],
+ "x-tower.mp3": [
+  "app",
+  "Contact McKinney Tower one one eight point eight two five."
+ ],
+ "x-land18.mp3": [
+  "twr",
+  "McKinney Tower, runway one eight, cleared to land."
+ ],
+ "x-land36.mp3": [
+  "twr",
+  "McKinney Tower, runway three six, cleared to land."
+ ],
+ "x-missed.mp3": [
+  "twr",
+  "Fly the published missed approach, contact Lone Star Approach one two four point three."
+ ],
+ "x-back.mp3": [
+  "app",
+  "Lone Star Approach, radar contact, climb and maintain three thousand, hold as published. Say intentions."
+ ],
+ "x-backi.mp3": [
+  "app",
+  "Lone Star Approach, radar contact, climb and maintain two thousand four hundred, hold as published. Say intentions."
+ ],
+ "x-again.mp3": [
+  "app",
+  "Turn to the heading I gave you, please."
+ ],
+ "cs-gnd-388ea.mp3": [
+  "gnd",
+  "Pipistrel three eight eight Echo Alpha,"
+ ],
+ "cs-app-388ea.mp3": [
+  "app",
+  "Pipistrel three eight eight Echo Alpha,"
+ ],
+ "cs-twr-388ea.mp3": [
+  "twr",
+  "Pipistrel three eight eight Echo Alpha,"
+ ],
+ "cs-pilot-388ea.mp3": [
+  "pilot",
+  "Pipistrel three eight eight Echo Alpha."
+ ],
+ "cs-gnd-227at.mp3": [
+  "gnd",
+  "Pipistrel two two seven Alpha Tango,"
+ ],
+ "cs-app-227at.mp3": [
+  "app",
+  "Pipistrel two two seven Alpha Tango,"
+ ],
+ "cs-twr-227at.mp3": [
+  "twr",
+  "Pipistrel two two seven Alpha Tango,"
+ ],
+ "cs-pilot-227at.mp3": [
+  "pilot",
+  "Pipistrel two two seven Alpha Tango."
+ ],
+ "cs-gnd-214ea.mp3": [
+  "gnd",
+  "Pipistrel two one four Echo Alpha,"
+ ],
+ "cs-app-214ea.mp3": [
+  "app",
+  "Pipistrel two one four Echo Alpha,"
+ ],
+ "cs-twr-214ea.mp3": [
+  "twr",
+  "Pipistrel two one four Echo Alpha,"
+ ],
+ "cs-pilot-214ea.mp3": [
+  "pilot",
+  "Pipistrel two one four Echo Alpha."
+ ],
+ "tour-il18-1.mp3": [
+  "teacher",
+  "Start at the top right. This is the ILS or localizer approach to runway one eight at McKinney. Say the name out loud and check that it matches what you were cleared for."
+ ],
+ "tour-il18-2.mp3": [
+  "teacher",
+  "The dates along the edge say when this chart is valid. This one is good from 24 December 2026 to 21 January 2027. After that you need a new one."
+ ],
+ "tour-il18-3.mp3": [
+  "teacher",
+  "The box at the top left is what you set up. The localizer is India, Echo Foxtrot Echo on one zero niner point three five. The final approach course is one seven niner. The touchdown zone is at five seventy six feet and the airport at five eighty nine."
+ ],
+ "tour-il18-4.mp3": [
+  "teacher",
+  "Read the notes before you fly it. Here you need DME. And if you can't get McKinney's altimeter setting, you use Dallas Love's and add 70 feet to the DA."
+ ],
+ "tour-il18-5.mp3": [
+  "teacher",
+  "The frequencies stand in the order you use them: ATIS, then Lone Star Approach on one two four point three, then McKinney Tower on one one eight point eight two five, then Ground."
+ ],
+ "tour-il18-6.mp3": [
+  "teacher",
+  "This is the view from above. The feathered arrow is the localizer. The thick line is the way you fly, down to the runway."
+ ],
+ "tour-il18-7.mp3": [
+  "teacher",
+  "Each station has a box with its frequency and its Morse code. Tune one zero niner point three five, then listen for India, Echo Foxtrot Echo to be sure it's the right one."
+ ],
+ "tour-il18-8.mp3": [
+  "teacher",
+  "Jippuck is 6.2 miles on the India, Echo Foxtrot Echo DME. It's the initial fix, and it's where the final approach begins. You can also find it on Bonham at 24.1 miles."
+ ],
+ "tour-il18-9.mp3": [
+  "teacher",
+  "Without radar you turn around here. Fly outbound on three five niner, turn to zero four four, come back on two two four, and join one seven niner inbound. Stay within 10 miles. With vectors to final you don't fly it."
+ ],
+ "tour-il18-10.mp3": [
+  "teacher",
+  "MSA is the minimum safe altitude. Within 30 miles of Bonham, three thousand eight hundred feet keeps you one thousand feet above everything. It's for emergencies, not for flying the approach."
+ ],
+ "tour-il18-11.mp3": [
+  "teacher",
+  "The profile shows your altitudes from the side. You come in on one seven niner at two thousand four hundred, go down to two thousand one hundred, and catch the glide slope there."
+ ],
+ "tour-il18-12.mp3": [
+  "teacher",
+  "The lightning bolt at two thousand one hundred shows where the ILS final approach begins: when you meet the glide slope at two thousand one hundred feet. Passing Jippuck, check that your altitude reads about two thousand one hundred."
+ ],
+ "tour-il18-13.mp3": [
+  "teacher",
+  "The star means localizer only. If the glide slope is out, you can't go below one thousand four twenty until Learn, at 4.1 DME. The V shows the visual descent point, at 2.5 DME."
+ ],
+ "tour-il18-14.mp3": [
+  "teacher",
+  "These are your minimums. On the ILS you go down to seven seventy six feet on the altimeter, 200 feet above the touchdown zone, and need a half mile of visibility. At seven seventy six you see the runway or its lights, or you go missed."
+ ],
+ "tour-il18-15.mp3": [
+  "teacher",
+  "Climb to one thousand five hundred, then a climbing left turn to two thousand four hundred on heading three six zero. Join the zero four two radial of Maverick to Bridgey, 41.5 DME, and hold."
+ ],
+ "tour-il18-16.mp3": [
+  "teacher",
+  "The same four steps as small pictures: up to one thousand five hundred, left to two thousand four hundred on heading three six zero, the zero four two radial, Bridgey. These are what you remember when you're busy."
+ ],
+ "tour-il18-17.mp3": [
+  "teacher",
+  "For the localizer approach there's a time from Jippuck to the runway. At 90 knots over the ground it's 3 minutes and 5 seconds."
+ ],
+ "tour-il18-18.mp3": [
+  "teacher",
+  "The runway is seven thousand two feet long and 150 wide. Runway 18 has a MALSR, which is the approach lights with flashers. The P on the left at each end is the pappy."
+ ],
+ "tour-r18-1.mp3": [
+  "teacher",
+  "This is the GPS approach to runway one eight. On the G N X three seven five it's listed as R-nav 18, LPV."
+ ],
+ "tour-r18-2.mp3": [
+  "teacher",
+  "W one eight A is the approach's ID. When the approach is loaded, the GPS shows the same ID, so you can check that you have the right one. The course is one seven niner."
+ ],
+ "tour-r18-3.mp3": [
+  "teacher",
+  "Radar required: you need Lone Star Approach to bring you in. You can't start this one on your own."
+ ],
+ "tour-r18-4.mp3": [
+  "teacher",
+  "Sassy and Karla are the initial fixes. Both lead to Velsee, the intermediate fix, at three thousand feet. With vectors you join between Velsee and Eye-koaty."
+ ],
+ "tour-r18-5.mp3": [
+  "teacher",
+  "Eye-koaty is where the final approach begins. Cross it at two thousand three hundred feet. From there it's a 3 degree path down."
+ ],
+ "tour-r18-6.mp3": [
+  "teacher",
+  "Velsee at three thousand, Eye-koaty at two thousand three hundred, then the glidepath. The one thousand four twenty at Learn has a star: it's only for L-nav, when you have no glidepath."
+ ],
+ "tour-r18-7.mp3": [
+  "teacher",
+  "With LPV showing on the screen you go to seven seventy six feet. If it says L-nav, your lowest altitude is nine twenty, and you don't go below it until you see the runway."
+ ],
+ "tour-r18-8.mp3": [
+  "teacher",
+  "Simple here: climb to three thousand, straight to One-mee, and hold. Inbound is three five niner, right turns, with 4 mile legs. The GPS draws it all for you once you activate the missed approach."
+ ],
+ "tour-r36-1.mp3": [
+  "teacher",
+  "The GPS approach to runway three six, from the south. Its ID is W three six A and the course is three five niner."
+ ],
+ "tour-r36-2.mp3": [
+  "teacher",
+  "Tacky and Backs are far to the south, 26 and 29 miles out. Both lead to One-mee at three thousand feet. Most of the time you get vectors instead."
+ ],
+ "tour-r36-3.mp3": [
+  "teacher",
+  "Eye-leezy is the final approach fix. Cross it at two thousand feet."
+ ],
+ "tour-r36-4.mp3": [
+  "teacher",
+  "This time it runs from left to right: One-mee at three thousand, Eye-leezy at two thousand, then the 3 degree path to the runway."
+ ],
+ "tour-r36-5.mp3": [
+  "teacher",
+  "LPV goes to seven eighty nine feet with three quarters of a mile. L-nav V-nav goes to eight fifty, and L-nav to nine forty. Look at the screen to see which one you have."
+ ],
+ "tour-r36-6.mp3": [
+  "teacher",
+  "Climb to three thousand, direct Velsee, and hold. Inbound is one seven niner. Velsee is the same fix that begins the approach to runway one eight."
+ ],
+ "tour-vda-1.mp3": [
+  "teacher",
+  "VOR DME Alpha. A letter instead of a runway number means circling only: the course doesn't line up with a runway."
+ ],
+ "tour-vda-2.mp3": [
+  "teacher",
+  "Bonham is the initial fix, on one one four point six. You fly away from it, outbound on the two one four radial, so the DME counts up."
+ ],
+ "tour-vda-3.mp3": [
+  "teacher",
+  "two thousand five hundred until Redge at 11.9 miles. two thousand four hundred until Bird at 21.9. After Bird you go down to your minimums."
+ ],
+ "tour-vda-4.mp3": [
+  "teacher",
+  "Willum, at 27.5 miles, is the missed approach point. If you don't see the airport by then, you go missed."
+ ],
+ "tour-vda-5.mp3": [
+  "teacher",
+  "In our airplane, category A, it's one thousand three sixty feet and 1 mile. You stay at one thousand three sixty until you're in a position to land normally."
+ ],
+ "tour-vda-6.mp3": [
+  "teacher",
+  "A climbing left turn to two thousand four hundred, back to Bird on the two one four radial, and hold."
+ ],
+ "tour-garl6-1.mp3": [
+  "teacher",
+  "Garland Six is a departure for going east. G A R L six is its name in the flight plan and in the GPS."
+ ],
+ "tour-garl6-2.mp3": [
+  "teacher",
+  "Top altitude assigned by ATC: the chart gives you no altitude. You climb to what your clearance says, and no higher."
+ ],
+ "tour-garl6-3.mp3": [
+  "teacher",
+  "Radar and DME required. After takeoff you fly the heading you're given, and Lone Star vectors you to your route."
+ ],
+ "tour-garl6-4.mp3": [
+  "teacher",
+  "A transition is where the route leaves the chart. Tyler: on the zero niner four radial of Maverick to Rock, then one two three to Tyler. In a clearance it sounds like: Garland Six departure, Tyler transition."
+ ],
+ "tour-garl6-5.mp3": [
+  "teacher",
+  "three thousand five hundred is the lowest altitude for that leg. two thousand two hundred with a star is the height that keeps you clear of obstacles. one two three is the course and 32 the miles."
+ ],
+ "tour-garl6-6.mp3": [
+  "teacher",
+  "Lone Star Departure is on one two four point three. That's the F in CRAFT. When the tower's closed you get your clearance on one two one point three five."
+ ]
+}

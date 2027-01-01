@@ -23,7 +23,8 @@
   var enabled = true, flying = false;
   var queue = [], talking = false, talkTimer = 0, talkGen = 0;
   var clips = null, clipFiles = {}, clipBuffers = {}, playing = null;   // the voice clips
-  var radioIn = null, cockpitIn = null, staticGain = null;
+  var sides = [];   // what plays on the other radio at the same time
+  var radioIn = null, cockpitIn = null, staticGain = null, sideIn = null, radioOut = null, sideOut = null, staticOut = null, openGain = null, levels = [1, 1, 0];
   var speech = window.speechSynthesis || null;
 
   /* ---------------- set-up (must happen on a tap) ---------------- */
@@ -178,7 +179,7 @@
   // Engine volume: quieter while someone is talking on the radio.
   function engineLevel() {
     if (!engineBus) return;
-    var want = flying ? (talking ? 0.07 : 0.16) : 0;
+    var want = flying ? ((talking || sides.length) ? 0.07 : 0.16) : 0;
     engineBus.gain.setTargetAtTime(want, ctx.currentTime, flying ? 0.25 : 0.15);
   }
 
@@ -186,8 +187,9 @@
 
   // What a radio does to a voice: only the middle of the sound gets through (no deep bass,
   // no crisp highs), it's squashed to an even loudness and slightly crunchy, with a faint hiss.
-  function buildRadio() {
-    radioIn = ctx.createGain();
+  // (one for each of the two radios you can hear: each has its own volume knob)
+  function voiceChain() {
+    var into = ctx.createGain();
     var hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 380; hp.Q.value = 0.7;
     var lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2900; lp.Q.value = 0.9;
     var mid = ctx.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = 1700; mid.Q.value = 1; mid.gain.value = 5;
@@ -197,13 +199,17 @@
     var comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -26; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.15;
     var out = ctx.createGain(); out.gain.value = 0.9;
-    radioIn.connect(hp); hp.connect(lp); lp.connect(mid); mid.connect(crunch); crunch.connect(comp);
-    comp.connect(out); out.connect(master);
+    into.connect(hp); hp.connect(lp); lp.connect(mid); mid.connect(crunch); crunch.connect(comp);
+    comp.connect(out); out.connect(master); return { into: into, out: out };
+  }
+  function buildRadio() {
+    var one = voiceChain(), two = voiceChain(); radioIn = one.into; sideIn = two.into; radioOut = one.out; sideOut = two.out;
     // The faint hiss under a transmission.
     var hiss = noise(), bp = ctx.createBiquadFilter();
     bp.type = "bandpass"; bp.frequency.value = 2300; bp.Q.value = 0.5;
     staticGain = ctx.createGain(); staticGain.gain.value = 0;
-    hiss.connect(bp); bp.connect(staticGain); staticGain.connect(master);
+    staticOut = ctx.createGain(); hiss.connect(bp); bp.connect(staticGain); staticGain.connect(staticOut); staticOut.connect(master);
+    openGain = ctx.createGain(); openGain.gain.value = 0; bp.connect(openGain); openGain.connect(master);      // (a radio with its squelch open)
     // Callouts like "Gauges green" are said in the cockpit, heard through the intercom: a lighter filter.
     cockpitIn = ctx.createGain();
     var chp = ctx.createBiquadFilter(); chp.type = "highpass"; chp.frequency.value = 220;
@@ -437,6 +443,37 @@
     if (speech) speech.cancel();
   }
 
+  // A recording on the other radio (the ATIS on COM 2), at the same time as the calls: it isn't in the queue and hush() leaves it alone.
+  // level(v): how loud, 1 = as a call. after(): once it's over, not when it's stopped.
+  function side(file, after) {
+    if (!ctx || !enabled || !radioIn) return null;
+    var g = ctx.createGain(), src = null, off = false, was = 1, me = {
+      level: function (v) { if (v !== was) { was = v; g.gain.setTargetAtTime(v, ctx.currentTime, 0.08); } },
+      stop: function () { if (off) return; off = true; try { if (src) src.stop(); } catch (e) {} gone(); }
+    };
+    function gone() { sides = sides.filter(function (x) { return x !== me; }); setTimeout(function () { g.disconnect(); }, 300); engineLevel(); }
+    g.connect(sideIn || radioIn); sides.push(me); engineLevel();
+    clipBuffer(file).then(function (buf) {
+      if (off) return;
+      src = ctx.createBufferSource(); src.buffer = buf; src.connect(g);
+      src.onended = function () { if (off) return; off = true; gone(); if (after) after(); };
+      src.start(ctx.currentTime + 0.14);
+    }).catch(function () {});
+    return me;
+  }
+  // The NAV receiver's Morse code: the station's letters, 1020 Hz, again every ten seconds
+  var MORSE = { A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.", G: "--.", H: "....", I: "..", J: ".---", K: "-.-", L: ".-..", M: "--", N: "-.", O: "---", P: ".--.", Q: "--.-", R: ".-.", S: "...", T: "-", U: "..-", V: "...-", W: ".--", X: "-..-", Y: "-.--", Z: "--..", 0: "-----", 1: ".----", 2: "..---", 3: "...--", 4: "....-", 5: ".....", 6: "-....", 7: "--...", 8: "---..", 9: "----." };
+  var ident = null;
+  function morse(id, v) {
+    var t = ctx.currentTime, u = 0.11, at, o, g; if (ident && ident.id !== id) { ident.out.gain.setTargetAtTime(0, t, 0.01); if (ident.o) ident.o.stop(t + 0.1); ident = null; } if (!id) return;
+    if (!ident) { ident = { id: id, out: ctx.createGain(), next: t + 0.3, v: -1 }; ident.out.gain.value = 0; ident.out.connect(master); }
+    if (ident.v !== v) { ident.v = v; ident.out.gain.setTargetAtTime(0.09 * v, t, 0.04); } if (t < ident.next) return;
+    o = ident.o = ctx.createOscillator(); g = ctx.createGain(); o.frequency.value = 1020; g.gain.value = 0; o.connect(g); g.connect(ident.out); at = t + 0.05;
+    id.split("").forEach(function (c) { (MORSE[c] || "").split("").forEach(function (q) { var l = q === "-" ? 3 * u : u; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + 0.008); g.gain.setValueAtTime(1, at + l); g.gain.linearRampToValueAtTime(0, at + l + 0.008); at += l + u; }); at += 2 * u; });
+    o.start(t); o.stop(at + 0.1); ident.next = t + Math.max(10, at - t + 3);
+  }
+  function stopSides() { sides.slice().forEach(function (x) { x.stop(); }); }
+
   /* ---------------- what the game calls ---------------- */
 
   window.ChairFlyingSound = {
@@ -445,12 +482,12 @@
     setEnabled: function (on) {
       enabled = !!on;
       if (master) master.gain.setTargetAtTime(enabled ? 1 : 0, ctx.currentTime, 0.05);
-      if (!enabled) stopTalking();
+      if (!enabled) { stopTalking(); stopSides(); if (ident && ctx) morse("", 0); }
     },
     // A flight starts or ends: the engine runs only while flying.
     flying: function (on) {
       flying = !!on;
-      if (!on) { stopTalking(); if (eng) powerFade(0, true); }
+      if (!on) { stopTalking(); stopSides(); if (eng) powerFade(0, true); if (radioOut) this.radio(1, 1, 0, "", 0); }
       engineLevel();
       // Between flights, let the sound system sleep (saves battery) once the engine has faded out.
       if (ctx) {
@@ -464,11 +501,35 @@
     hush: function () { stopTalking(); engineLevel(); },
     say: say,
     sayPieces: sayPieces,
+    side: side,
+    // The volume knobs: how loud the radio you talk on is and the other one (1 = as it has always been), the hiss of an open squelch, the
+    // NAV station's letters ("" for none) and how loud they are. Called all the time: it only does something when one of them changes
+    radio: function (one, two, open, id, idv) {
+      if (!ctx || !radioOut) return; var t = ctx.currentTime, was = levels; levels = [one, two, open];
+      if (one !== was[0]) { radioOut.gain.setTargetAtTime(0.9 * one, t, 0.03); staticOut.gain.setTargetAtTime(one, t, 0.03); } if (two !== was[1]) sideOut.gain.setTargetAtTime(0.9 * two, t, 0.03); if (open !== was[2]) openGain.gain.setTargetAtTime(0.055 * open, t, 0.03);
+      if (enabled && ctx.state === "running") morse(id, idv);
+    },
+    // The autopilot going off: a short two-note warble
+    tone: function () {
+      if (!ctx || !enabled || ctx.state !== "running") return; var t = ctx.currentTime + 0.02, o = ctx.createOscillator(), g = ctx.createGain(), i; o.type = "triangle"; g.gain.value = 0; o.connect(g); g.connect(master);
+      for (i = 0; i < 8; i++) o.frequency.setValueAtTime(i % 2 ? 740 : 988, t + i * 0.12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.13, t + 0.02); g.gain.setValueAtTime(0.13, t + 0.9); g.gain.linearRampToValueAtTime(0, t + 0.98); o.start(t); o.stop(t + 1);
+    },
     // A new speed for the line that is playing now (and the rest of its pieces), right away.
     setRate: function (r) { if (playing && playing.rate) playing.rate(r); },
     fetchClips: function (files) { files.forEach(getClip); },
     // Said, and not likely to be said again soon: let go of the unpacked sound (the download is kept), so a long talk doesn't fill the memory.
     forget: function (file) { delete clipBuffers[file]; },
+    // A button on the panel: a short dry tick as it goes in ("up": a softer, higher one as it springs back; "switch": a deeper one).
+    // out: how loud all of them are together (1 was a little too loud for the user, 2026-12-30)
+    click: function (kind) {
+      if (!ctx || !enabled || ctx.state !== "running") return;
+      var up = kind === "up", sw = kind === "switch", t = ctx.currentTime + 0.002, n = noise(), bp = ctx.createBiquadFilter(), g = ctx.createGain(), out = ctx.createGain(); out.gain.value = 0.6; out.connect(master);
+      bp.type = "bandpass"; bp.frequency.value = up ? 3900 : sw ? 1700 : 2700; bp.Q.value = 1.4; n.connect(bp); bp.connect(g); g.connect(out);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(up ? 0.16 : sw ? 0.5 : 0.34, t + 0.0015); g.gain.exponentialRampToValueAtTime(0.0005, t + (up ? 0.014 : sw ? 0.034 : 0.022)); n.stop(t + 0.05);
+      if (up) return;
+      var o = ctx.createOscillator(), h = ctx.createGain(); o.frequency.setValueAtTime(sw ? 210 : 340, t); o.frequency.exponentialRampToValueAtTime(sw ? 90 : 150, t + 0.02);
+      h.gain.setValueAtTime(0.0001, t); h.gain.linearRampToValueAtTime(sw ? 0.2 : 0.1, t + 0.002); h.gain.exponentialRampToValueAtTime(0.0005, t + (sw ? 0.04 : 0.024)); o.connect(h); h.connect(out); o.start(t); o.stop(t + 0.05);
+    },
     // The oil tank's gurgle, when the propeller has been turned long enough: a run of soft bubbles.
     gurgle: function () {
       if (!ctx || !enabled || ctx.state !== "running") return;
@@ -485,6 +546,7 @@
     _state: function () {   // for testing only
       return { ctx: ctx && ctx.state, enabled: enabled, flying: flying, rpm: eng && eng.last, running: eng && eng.lastRun,
         bus: engineBus && engineBus.gain.value, fade: engineFade && engineFade.gain.value, fire: eng && eng.fire.frequency.value,
+        radio: radioOut && [radioOut.gain.value, sideOut.gain.value, openGain.gain.value, ident && ident.id],
         clips: clips ? Object.keys(clips).length : 0, decoded: Object.keys(clipBuffers).length, playing: !!playing };
     },
     sayFromText: function (text, onlyTower) {

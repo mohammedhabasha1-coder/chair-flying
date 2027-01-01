@@ -27,7 +27,7 @@
   // Other words the voice needs spelled out.
   // Fixes with a voice of their own (ElevenLabs, tools/make_holding_voices_elevenlabs.py), trying it out
   // before the rest get it. The others keep the first voice. Remove a fix here to switch it back.
-  var VOICE = { FINGR: "robert", KNACK: "robert", KARLA: "robert", WILBR: "robert" };
+  var VOICE = { FINGR: "robert", IKOYA: "robert", KNACK: "robert", KARLA: "robert", WILBR: "robert", SASIE: "robert", NOBLY: "robert", TRISS: "robert", SOLDO: "robert", KEYEG: "robert", CAINE: "robert", OKUCI: "robert", TADDI: "robert", GRABE: "robert", ADDVL: "robert", DECAP: "robert" };
   // Where the FAA chart prints each fix's distance box, in miles from the fix (east, north, true), by VOR. IKOYA, CAINE and OKUCI are
   // the first fix on their airway: it's the plain number beside the line. No entry: the chart doesn't print that one (DECAP's is cut off where two FAA charts meet).
   var DME_BOX = {

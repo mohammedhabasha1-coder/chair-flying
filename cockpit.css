@@ -21,6 +21,10 @@ body.cockpit .scene canvas { touch-action: none; }
 body.cockpit #app { --panel-h: 40vh; z-index: 3; }
 @supports (height: 1dvh) { body.cockpit #app { --panel-h: 40dvh; } }
 
+/* (an upright phone, close to the G3X's pages: only the first line of the steps) */
+body.cockpit.ck-low #app { height: 78px; overflow: hidden; cursor: pointer; }
+body.cockpit.ck-low #app::after { content: "\25B2  Open"; position: fixed; right: 14px; bottom: 46px; z-index: 4; padding: 3px 11px; border-radius: 9px; background: #15191d; color: #fff; font-size: 13px; font-weight: 700; }
+
 #ckbar { position: fixed; z-index: 2; top: 0; left: 0; right: 0; padding: calc(env(safe-area-inset-top) + 6px) 8px 0; pointer-events: none; }
 #ckbar button { pointer-events: auto; }
 .ck-top { display: flex; align-items: center; gap: 8px; }
@@ -32,6 +36,9 @@ body.cockpit #app { --panel-h: 40vh; z-index: 3; }
 .ck-chips button.on { background: #ffd60a; color: #14181c; }
 
 #ckp h2 { font-size: 19px; line-height: 1.25; margin: 2px 0 4px; }
+.ck-abc { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin: 0 0 9px; }
+.ck-abc button { min-height: 44px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 11px; background: var(--card); color: var(--text); font-size: 13.5px; font-weight: 600; line-height: 1.15; cursor: pointer; }
+.ck-abc b { margin-right: 6px; font-size: 18px; } .ck-abc button.on { background: #ffd60a; color: #14181c; border-color: #ffd60a; }
 #ckp.good h2::after { content: " \2713"; color: var(--ok); }
 .ck-sec { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--muted); }
 @media (max-width: 480px) { #ckcap.long { font-size: 12.5px; line-height: 1.3; } }      /* (the ATIS: so COM 1 stays in sight above it) */
@@ -90,11 +97,23 @@ body.cockpit #app .ck-say .big-btn { font-size: 14.5px; line-height: 1.35; font-
 #ckpop.on { display: block; }
 #ckpop.on ~ #none, body:has(#ckpop.on) #ckcap { bottom: auto; top: calc(env(safe-area-inset-top) + 112px); }
 #ckpop output { display: block; font-size: 25px; font-weight: 700; color: #fbf6b4; font-variant-numeric: tabular-nums; margin: 1px 0 5px; }
+#ckpop output.old { color: #8f9aa3; } #ckpop output.typed { color: #35f0c8; }
+#ckpop .how { position: absolute; right: 52px; top: 11px; min-height: 34px; padding: 0 12px; border: 1px solid #56616b; border-radius: 9px; background: none; color: #dfe6eb; font-size: 13px; font-weight: 600; }
+.ck-keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 5px; }
+.ck-keys button { min-height: 46px; border: 1px solid #56616b; border-radius: 10px; background: #2a3138; color: #fff; font-weight: 700; font-size: 19px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ck-keys button:active { background: #ffd60a; color: #14181c; } .ck-keys button:disabled { opacity: .3; }
+.ck-keys [data-k="ent"] { grid-column: span 3; background: #0f4a41; border-color: #35b79c; font-size: 16px; }
 #ckpop .x { position: absolute; right: 5px; top: 5px; width: 44px; height: 44px; border: 0; background: none; color: #fff; font-size: 17px; }
 .ck-prow { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; }
 .ck-prow span { width: 74px; font-size: 12.5px; color: #b7c0c8; } .ck-prow span:empty { display: none; }
 .ck-prow button { flex: 1; min-height: 46px; border: 1px solid #56616b; border-radius: 10px; background: #2a3138; color: #fff; font-weight: 700; font-size: 14.5px; touch-action: none; user-select: none; -webkit-user-select: none; }
 .ck-prow button:active, .ck-prow button.on { background: #ffd60a; color: #14181c; }
+.ck-twin { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px 6px; margin: 0 42px 4px 0; text-align: center; }
+.ck-twin span { font-size: 12.5px; color: #b7c0c8; grid-column: span 2; } .ck-twin span:nth-child(2) { grid-column: span 1; }
+.ck-twin button { min-height: 46px; border: 1px solid #56616b; border-radius: 10px; background: #2a3138; color: #fff; font-weight: 700; font-size: 20px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ck-twin [data-p="push"] { font-size: 14px; }
+#ckpop button i { display: block; font-size: 11px; font-weight: 600; font-style: normal; line-height: 1.15; color: #b7c0c8; } #ckpop button:active i, #ckpop button.on i { color: #14181c; }
+.ck-twin.six { grid-template-columns: repeat(6, 1fr); margin-right: 0; } .ck-twin.six span:nth-child(4) { grid-column: span 1; } .ck-twin.six [data-p="swap"] { font-size: 17px; } .ck-prow button { padding: 0 2px; } .ck-twin button:active { background: #ffd60a; color: #14181c; }
 .ck-prow .start { background: #7c1d16; border-color: #c4473d; }
 
 @media (max-aspect-ratio: 11/10) {
@@ -116,3 +135,5 @@ body.cockpit #app .ck-say .big-btn { font-size: 14.5px; line-height: 1.35; font-
   body.cockpit #app { --panel-h: auto; }
 }
 @media (max-height: 520px) { .ck-chips { margin-top: 4px; } .ck-chips button, .ck-top .icon-btn { min-height: 38px; } }
+/* The bonus of a step here: the same button and card as in the walk-around (style.css) */
+#ckp .bonus-card { margin-bottom: 9px; } #ckp .bonus-card .bonus-btn + .bonus-btn { margin-top: 8px; }

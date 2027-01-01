@@ -13,9 +13,13 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <!-- Dark or light: first, so the page opens in the right colors -->
+  <script src="look.js"></script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="holding.css">
   <link rel="stylesheet" href="cockpit.css">
+  <link rel="stylesheet" href="ifr.css">
+  <link rel="stylesheet" href="sky.css">
 </head>
 <body>
   <div id="scene" class="scene" hidden></div>
@@ -29,6 +33,23 @@
   <script src="sound.js"></script>
   <!-- The Garmin screens, radios and engine: used by the cockpit trainer and by the panel in the 3D view. -->
   <script src="avionics.js"></script>
+  <!-- The GPS (GNX 375): the airports and the land round McKinney, then the GPS itself. -->
+  <script src="gps-data.js"></script>
+  <script src="gps-obst.js"></script>
+  <script src="gps.js"></script>
+  <script src="gps-more.js"></script>
+  <script src="gps-procdata.js"></script>
+  <script src="gps-proc.js"></script>
+  <!-- The world in outline (from gps-world/), and more about the places round McKinney. -->
+  <script src="gps-near.js"></script>
+  <script src="gps-world.js"></script>
+  <script src="g3x.js"></script>
+  <script src="g3x-pages.js"></script>
+  <script src="g3x-more.js"></script>
+  <!-- The radios, the autopilot panel and the G5: their keys, knobs and menus -->
+  <script src="radios.js"></script>
+  <script src="autopilot.js"></script>
+  <script src="g5.js"></script>
   <script src="panel3d.js"></script>
   <!-- The free camera: its button, keys and thumb pad, for the walk-around and the cockpit. -->
   <script src="freecam.js"></script>
@@ -38,10 +59,18 @@
   <script src="holding-math.js"></script>
   <script src="holding-vor.js"></script>
   <script src="holding.js"></script>
+  <!-- The takeoff briefing's films, for Cockpit and Radios. -->
+  <script src="film.js"></script>
   <!-- Cockpit and Radios: its steps and calls, then its screen. -->
   <script src="cockpit-data.js"></script>
   <script src="cockpit.js"></script>
+  <!-- Garmin and IFR practice: the screens alone, clearances, charts and practice approaches -->
+  <script src="ifr-data.js"></script>
+  <script src="ifr.js"></script>
   <script src="game.js"></script>
+  <!-- The sky behind the menu pages -->
+  <script src="sky-data.js"></script>
+  <script src="sky.js"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       navigator.serviceWorker.register("sw.js").catch(function () {});
